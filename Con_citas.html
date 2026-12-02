@@ -31,6 +31,22 @@
             </div>
         </div>
 
+        <section class="agenda-container" style="margin: 2rem 0; background-color: #f1faff; border-left: 5px solid var(--azul-primario);" aria-labelledby="evolucion-titulo">
+            <h3 id="evolucion-titulo" style="color: var(--azul-oscuro); margin-bottom: 0.5rem;">Evolución mensual de citas y honorarios</h3>
+            <p style="color:#657786; font-size:0.9rem; margin-bottom:1rem;">Histórico completo, independiente de los filtros de la tabla. Las citas incluyen todos los estados; los honorarios corresponden al facultativo y solo incluyen sesiones cobrables (realizadas y no presentadas).</p>
+            <p id="evolucion-status" role="status">Cargando evolución mensual...</p>
+            <div style="display:flex; flex-wrap:wrap; gap:0.5rem 1.5rem; margin-bottom:0.5rem; font-size:0.9rem;">
+                <span><span style="color:#3498db;" aria-hidden="true">■</span> Citas (eje izquierdo)</span>
+                <span><span style="color:#1abc9c;" aria-hidden="true">■</span> Honorarios (eje derecho)</span>
+            </div>
+            <p style="color:#657786; font-size:0.8rem; margin-bottom:0.5rem;">Si es necesario, desplaza la gráfica horizontalmente para ver todos los meses y el eje derecho.</p>
+            <div style="overflow-x:auto;">
+                <div id="evolucion-chart-container" style="height:360px; min-width:100%;">
+                    <canvas id="chartEvolucionCitas" role="img" aria-label="Evolución mensual del número de citas y de los honorarios cobrables"></canvas>
+                </div>
+            </div>
+        </section>
+
         <!-- Tarjeta de Filtros -->
         <section class="agenda-container" style="margin-bottom: 2rem;">
             <h3 style="color: var(--azul-oscuro); margin-bottom: 1rem;">Filtros y Navegación</h3>
@@ -127,21 +143,6 @@
             </table>
         </section>
 
-        <section class="agenda-container" style="margin-top: 2rem;" aria-labelledby="evolucion-titulo">
-            <h3 id="evolucion-titulo" style="color: var(--azul-oscuro); margin-bottom: 0.5rem;">Evolución mensual de citas y honorarios</h3>
-            <p style="color:#657786; font-size:0.9rem; margin-bottom:1rem;">Histórico completo, independiente de los filtros de la tabla. Las citas incluyen todos los estados; los honorarios corresponden al facultativo y solo incluyen sesiones cobrables (realizadas y no presentadas).</p>
-            <p id="evolucion-status" role="status">Cargando evolución mensual...</p>
-            <div style="display:flex; flex-wrap:wrap; gap:0.5rem 1.5rem; margin-bottom:0.5rem; font-size:0.9rem;">
-                <span><span style="color:#3498db;" aria-hidden="true">■</span> Citas (eje izquierdo)</span>
-                <span><span style="color:#1abc9c;" aria-hidden="true">■</span> Honorarios (eje derecho)</span>
-            </div>
-            <p style="color:#657786; font-size:0.8rem; margin-bottom:0.5rem;">Si es necesario, desplaza la gráfica horizontalmente para ver todos los meses y el eje derecho.</p>
-            <div style="overflow-x:auto;">
-                <div id="evolucion-chart-container" style="height:360px; min-width:100%;">
-                    <canvas id="chartEvolucionCitas" role="img" aria-label="Evolución mensual del número de citas y de los honorarios cobrables"></canvas>
-                </div>
-            </div>
-        </section>
     </main>
 
     <footer>
@@ -562,6 +563,7 @@
                         maintainAspectRatio: false,
                         plugins: {
                             legend: { display: false },
+                            title: { display: true, text: 'Evolución mensual de citas y honorarios' },
                             tooltip: {
                                 callbacks: {
                                     label: context => context.dataset.yAxisID === 'honorarios'
