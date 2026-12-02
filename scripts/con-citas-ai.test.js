@@ -25,8 +25,13 @@ function setup(appointments) {
         return elements.get(id);
     };
     const calls = [];
+    const charts = [];
     const context = {
         console, TextEncoder, Date,
+        Chart: class {
+            constructor(canvas, config) { this.config = config; charts.push(this); }
+            destroy() { this.destroyed = true; }
+        },
         document: { getElementById: element },
         initializeApp: () => ({}), getFirestore: () => ({}), getAuth: () => ({}),
         collection: () => ({}),
@@ -40,7 +45,7 @@ function setup(appointments) {
     context.window = context;
     context.APP_CONFIG = { firebase: {}, aiModel: 'test-model' };
     vm.runInNewContext(`(function () { ${moduleScript}\nglobalThis.loadForTest = loadAppointments; })();`, context);
-    return { context, element, calls };
+    return { context, element, calls, charts };
 }
 
 function monthDate(offset) {
@@ -135,4 +140,52 @@ test('el límite preventivo se aplica al tamaño completo de la petición', asyn
     await context.askIA();
     assert.equal(calls.length, 2);
     assert.match(element('ia-response').textContent, /demasiado grande/);
+});
+
+test('la gráfica usa el histórico completo, dos escalas y solo honorarios cobrables', async () => {
+    const { context, element, charts } = setup([
+        { fecha: '2026-01-03', estado: 'completed', importe_facultativo: '10.25', clinica: 'A' },
+        { fecha: '2026-01-04', estado: 'no_presentado', importe_facultativo: '2.45', clinica: 'A' },
+        { fecha: '2026-01-05', estado: 'pending', importe_facultativo: '100', clinica: 'B' },
+        { fecha: '2026-01-06', estado: 'cancelled', importe_facultativo: '200', clinica: 'B' },
+        { fecha: '2026-02-01', estado: 'realizada', importe_facultativo: '8.30', clinica: 'B' },
+        { fecha: '2026-02-02', estado: 'no-show', importe_facultativo: '1.20', clinica: 'B' },
+        { fecha: '2026-13-01', estado: 'completed', importe_facultativo: '999', clinica: 'B' }
+    ]);
+    await context.loadForTest();
+    assert.equal(charts.length, 1);
+    const chart = charts[0].config;
+    assert.deepEqual(Array.from(chart.data.labels), ['Ene 2026', 'Feb 2026']);
+    assert.deepEqual(Array.from(chart.data.datasets[0].data), [4, 2]);
+    assert.deepEqual(Array.from(chart.data.datasets[1].data), [12.7, 9.5]);
+    assert.equal(chart.data.datasets[0].yAxisID, 'citas');
+    assert.equal(chart.data.datasets[1].yAxisID, 'honorarios');
+    assert.equal(chart.options.scales.citas.position, 'left');
+    assert.equal(chart.options.scales.honorarios.position, 'right');
+
+    element('filtro-clinica').value = 'A';
+    context.handleSearch();
+    context.filterByMonth(0);
+    context.clearFilters();
+    assert.equal(charts.length, 1);
+    assert.deepEqual(Array.from(chart.data.datasets[0].data), [4, 2]);
+    assert.deepEqual(Array.from(chart.data.datasets[1].data), [12.7, 9.5]);
+});
+
+test('la evolución informa cuando no hay citas con fecha', async () => {
+    const { context, element, charts } = setup([]);
+    await context.loadForTest();
+    assert.equal(charts.length, 0);
+    assert.match(element('evolucion-status').textContent, /No hay citas/);
+    assert.equal(element('evolucion-chart-container').style.display, 'none');
+});
+
+test('la evolución informa si no puede cargar la biblioteca de gráficos', async () => {
+    const { context, element, charts } = setup([{ fecha: '2026-01-03', estado: 'completed' }]);
+    context.console = { error() {} };
+    delete context.Chart;
+    await context.loadForTest();
+    assert.equal(charts.length, 0);
+    assert.match(element('evolucion-status').textContent, /No se pudo cargar la gráfica/);
+    assert.equal(element('evolucion-chart-container').style.display, 'none');
 });

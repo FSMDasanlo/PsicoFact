@@ -38,12 +38,6 @@
                 <button class="btn-turquesa" onclick="filterByMonth(-1)">Mes anterior</button>
                 <button class="btn-turquesa" onclick="filterByMonth(0)">Mes Actual</button>
                 <button class="btn-turquesa" onclick="filterByMonth(1)">Próximo mes</button>
-                <button class="btn-turquesa" onclick="toggleEvolucionChart()" style="margin-left:auto;">📊 Ver evolución por mes</button>
-            </div>
-
-            <div id="evolucion-chart-container" style="display:none; margin-top: 1.5rem; padding-top: 1.5rem; border-top: 1px solid #eee;">
-                <h3 style="color: var(--azul-oscuro); margin-bottom: 1rem;">Evolución del número de citas por mes</h3>
-                <canvas id="chartEvolucionCitas" height="90"></canvas>
             </div>
 
             <form id="form-filtros-citas" style="display: flex; flex-wrap: nowrap; gap: 10px; align-items: flex-end; width: 100%;">
@@ -131,6 +125,22 @@
                     <!-- Se rellena con JS -->
                 </tbody>
             </table>
+        </section>
+
+        <section class="agenda-container" style="margin-top: 2rem;" aria-labelledby="evolucion-titulo">
+            <h3 id="evolucion-titulo" style="color: var(--azul-oscuro); margin-bottom: 0.5rem;">Evolución mensual de citas y honorarios</h3>
+            <p style="color:#657786; font-size:0.9rem; margin-bottom:1rem;">Histórico completo, independiente de los filtros de la tabla. Las citas incluyen todos los estados; los honorarios corresponden al facultativo y solo incluyen sesiones cobrables (realizadas y no presentadas).</p>
+            <p id="evolucion-status" role="status">Cargando evolución mensual...</p>
+            <div style="display:flex; flex-wrap:wrap; gap:0.5rem 1.5rem; margin-bottom:0.5rem; font-size:0.9rem;">
+                <span><span style="color:#3498db;" aria-hidden="true">■</span> Citas (eje izquierdo)</span>
+                <span><span style="color:#1abc9c;" aria-hidden="true">■</span> Honorarios (eje derecho)</span>
+            </div>
+            <p style="color:#657786; font-size:0.8rem; margin-bottom:0.5rem;">Si es necesario, desplaza la gráfica horizontalmente para ver todos los meses y el eje derecho.</p>
+            <div style="overflow-x:auto;">
+                <div id="evolucion-chart-container" style="height:360px; min-width:100%;">
+                    <canvas id="chartEvolucionCitas" role="img" aria-label="Evolución mensual del número de citas y de los honorarios cobrables"></canvas>
+                </div>
+            </div>
         </section>
     </main>
 
@@ -328,14 +338,30 @@
         };
 
         async function loadAppointments() {
-            const snap = await getDocs(uCol("citas"));
+            let snap;
+            try {
+                snap = await getDocs(uCol("citas"));
+            } catch (error) {
+                console.error('Error cargando las citas:', error);
+                document.getElementById('evolucion-status').textContent = 'No se pudieron cargar las citas para la gráfica.';
+                document.getElementById('evolucion-chart-container').style.display = 'none';
+                showToast('No se pudieron cargar las citas.', 'error');
+                return;
+            }
             appointments = snap.docs.map(d => ({ id: d.id, ...d.data() }));
             filterByMonth(0);
+            renderEvolucionChart();
         }
 
         window.handleSearch = () => {
             handleSearch();
         };
+
+        function isBillableAppointment(appointment) {
+            const status = String(appointment.estado || '').toLowerCase().replace(/[ _-]/g, '');
+            return status === 'completed' || status === 'realizada' || status === 'realizado' ||
+                status === 'noshow' || status === 'nopresentado';
+        }
 
         function renderData(data) {
             visibleAppointments = data;
@@ -347,12 +373,6 @@
             const resumen = document.getElementById('resumen-citas');
             tbody.innerHTML = '';
 
-            const isBillableAppointment = (appointment) => {
-                const status = String(appointment.estado || '').toLowerCase().replace(/[ _-]/g, '');
-                return status === 'completed' || status === 'realizada' || status === 'realizado' ||
-                    status === 'noshow' || status === 'nopresentado';
-            };
-            
             // Ordenar datos
             data.sort((a, b) => {
                 let valA = a[currentSortField] || '';
@@ -480,48 +500,87 @@
 
         let evolucionChart = null;
 
-        window.toggleEvolucionChart = () => {
-            const container = document.getElementById('evolucion-chart-container');
-            const isHidden = container.style.display === 'none';
-            container.style.display = isHidden ? 'block' : 'none';
-            if (isHidden) renderEvolucionChart();
-        };
-
         function renderEvolucionChart() {
-            // Agrupa el total de citas por mes (AAAA-MM) a partir de todas las citas cargadas
-            const counts = {};
+            const monthly = new Map();
             appointments.forEach(app => {
-                if (!app.fecha) return;
-                const key = String(app.fecha).slice(0, 7); // "AAAA-MM"
-                counts[key] = (counts[key] || 0) + 1;
+                const key = String(app.fecha || '').slice(0, 7);
+                if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(key)) return;
+                if (!monthly.has(key)) monthly.set(key, { count: 0, amount: 0 });
+                const month = monthly.get(key);
+                month.count++;
+                if (isBillableAppointment(app)) month.amount += parseFloat(app.importe_facultativo) || 0;
             });
 
-            const labels = Object.keys(counts).sort();
-            const data = labels.map(k => counts[k]);
+            const status = document.getElementById('evolucion-status');
+            const container = document.getElementById('evolucion-chart-container');
+            if (evolucionChart) {
+                evolucionChart.destroy();
+                evolucionChart = null;
+            }
+            const labels = [...monthly.keys()].sort();
+            if (labels.length === 0) {
+                status.textContent = 'No hay citas con fecha para mostrar.';
+                container.style.display = 'none';
+                return;
+            }
+            if (typeof Chart === 'undefined') {
+                console.error('No se pudo cargar Chart.js para la evolución mensual.');
+                status.textContent = 'No se pudo cargar la gráfica de evolución mensual.';
+                container.style.display = 'none';
+                return;
+            }
+            status.textContent = '';
+            container.style.display = 'block';
+            container.style.width = `${Math.max(100, labels.length * 70 + 100)}px`;
             const meses = ['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'];
             const labelsFormateados = labels.map(k => {
                 const [year, month] = k.split('-');
                 return `${meses[parseInt(month, 10) - 1]} ${year}`;
             });
 
+            const euros = new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR' });
             const ctx = document.getElementById('chartEvolucionCitas');
-            if (evolucionChart) evolucionChart.destroy();
-            evolucionChart = new Chart(ctx, {
-                type: 'bar',
-                data: {
-                    labels: labelsFormateados,
-                    datasets: [{
-                        label: 'Número de citas',
-                        data,
-                        backgroundColor: '#3498db'
-                    }]
-                },
-                options: {
-                    responsive: true,
-                    plugins: { legend: { display: false } },
-                    scales: { y: { beginAtZero: true, ticks: { precision: 0 } } }
-                }
-            });
+            try {
+                evolucionChart = new Chart(ctx, {
+                    type: 'bar',
+                    data: {
+                        labels: labelsFormateados,
+                        datasets: [{
+                            label: 'Número de citas',
+                            data: labels.map(key => monthly.get(key).count),
+                            backgroundColor: '#3498db',
+                            yAxisID: 'citas'
+                        }, {
+                            label: 'Honorarios cobrables',
+                            data: labels.map(key => Number(monthly.get(key).amount.toFixed(2))),
+                            backgroundColor: '#1abc9c',
+                            yAxisID: 'honorarios'
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: {
+                            legend: { display: false },
+                            tooltip: {
+                                callbacks: {
+                                    label: context => context.dataset.yAxisID === 'honorarios'
+                                        ? `${context.dataset.label}: ${euros.format(context.parsed.y)}`
+                                        : `${context.dataset.label}: ${context.parsed.y}`
+                                }
+                            }
+                        },
+                        scales: {
+                            citas: { position: 'left', beginAtZero: true, title: { display: true, text: 'Número de citas' }, ticks: { precision: 0 } },
+                            honorarios: { position: 'right', beginAtZero: true, title: { display: true, text: 'Honorarios (€)' }, grid: { drawOnChartArea: false }, ticks: { callback: value => euros.format(value) } }
+                        }
+                    }
+                });
+            } catch (error) {
+                console.error('Error al dibujar la evolución mensual:', error);
+                status.textContent = 'No se pudo dibujar la gráfica de evolución mensual.';
+                container.style.display = 'none';
+            }
         }
 
         onAuthStateChanged(auth, async (user) => {
