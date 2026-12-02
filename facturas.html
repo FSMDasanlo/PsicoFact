@@ -259,6 +259,18 @@
         const uCol = (name) => collection(db, "usuarios", currentUid, name);
         const uDoc = (name, id) => doc(db, "usuarios", currentUid, name, id);
 
+        const today = new Date();
+        const currentYear = today.getFullYear();
+        const yearSelect = document.getElementById('filtro-ano');
+        for (let y = Math.min(2026, currentYear); y <= Math.max(2060, currentYear); y++) {
+            const opt = document.createElement('option');
+            opt.value = y;
+            opt.textContent = y;
+            yearSelect.appendChild(opt);
+        }
+        yearSelect.value = String(currentYear);
+        document.getElementById('filtro-mes').value = String(today.getMonth() + 1).padStart(2, '0');
+
         // ---- Diálogos propios (sustituyen a alert / confirm / prompt del navegador) ----
         function uiDialog({ message, title = 'PsicoFact', icon = 'ℹ️', input = null, confirmText = 'Aceptar', cancelText = null, danger = false, win = window }) {
             return new Promise((resolve) => {
@@ -374,6 +386,7 @@
 
         let currentInvoices = [];
         let clinicsMasterData = [];
+        let patientsMasterData = [];
         let excludedIds = []; // Nueva lista para rastrear sesiones a desvincular
         let facultativoData = {};
         let currentSortField = 'fecha';
@@ -394,14 +407,13 @@
             const facSnap = await getDoc(doc(db, 'usuarios', currentUid, 'facultativo', 'perfil'));
             if (facSnap.exists()) facultativoData = facSnap.data();
 
-            // Llenar selector de años 2026 - 2060
-            const yearSelect = document.getElementById('filtro-ano');
-            // Evita duplicados si init() se llama más de una vez
-            yearSelect.querySelectorAll('option[value]:not([value=""])').forEach(o => o.remove());
-            for (let y = 2026; y <= 2060; y++) {
-                const opt = document.createElement('option');
-                opt.value = y; opt.textContent = y;
-                yearSelect.appendChild(opt);
+            try {
+                const patientsSnap = await getDocs(uCol("pacientes"));
+                patientsMasterData = patientsSnap.docs.map(d => d.data());
+            } catch (error) {
+                console.error('Error cargando pacientes para la tabla agrupada:', error);
+                patientsMasterData = [];
+                uiAlert('No se pudieron cargar las fichas de pacientes. Algunos nombres de la tabla agrupada podrían aparecer incompletos.');
             }
 
             // Llenar selector de clínicas (clientes)
@@ -781,6 +793,25 @@
             document.getElementById('modalTablaAgrupada').style.display = 'none';
         }
 
+        function groupedPatientName(item) {
+            const fullName = String(item.paciente || '').trim().replace(/\s+/g, ' ');
+            const byReference = item.referenciaPaciente
+                ? patientsMasterData.filter(p => p.referencia === item.referenciaPaciente)
+                : [];
+            const byName = patientsMasterData.filter(p =>
+                `${p.nombre || ''} ${p.apellidos || ''}`.trim().replace(/\s+/g, ' ') === fullName
+            );
+            const patient = byReference.length === 1 ? byReference[0] : (byName.length === 1 ? byName[0] : null);
+            if (patient && patient.nombre) {
+                const name = String(patient.nombre).trim();
+                const surname = String(patient.apellidos || '').trim();
+                return surname ? `${name} ${Array.from(surname)[0].toLocaleUpperCase('es-ES')}.` : `${name} (apellido no disponible)`;
+            }
+            const parts = fullName.split(' ').filter(Boolean);
+            if (parts.length === 2) return `${parts[0]} ${Array.from(parts[1])[0].toLocaleUpperCase('es-ES')}.`;
+            return parts.length ? `${parts[0]} (apellido no disponible)` : '(Nombre no disponible)';
+        }
+
         // Agrupa las filas ya visibles en la tabla principal por paciente,
         // uniendo los días de sesión y totalizando importe clínica/facultativo.
         function buildGroupedSummary() {
@@ -788,11 +819,11 @@
 
             const groups = new Map();
             items.forEach(item => {
-                const nombre = item.referenciaPaciente || item.paciente || '(Sin nombre)';
-                if (!groups.has(nombre)) {
-                    groups.set(nombre, { nombre, dias: [], importeClinica: 0, importeFacultativo: 0, pct: null, tarifasClinica: new Set(), tarifasFacultativo: new Set() });
+                const key = item.referenciaPaciente || item.paciente || '(Sin nombre)';
+                if (!groups.has(key)) {
+                    groups.set(key, { nombre: groupedPatientName(item), dias: [], importeClinica: 0, importeFacultativo: 0, pct: null, tarifasClinica: new Set(), tarifasFacultativo: new Set() });
                 }
-                const g = groups.get(nombre);
+                const g = groups.get(key);
 
                 const dia = (item.fecha || '').split('-')[2];
                 if (dia) g.dias.push(parseInt(dia, 10));
@@ -846,7 +877,7 @@
             pageRows.forEach(r => {
                 tbody.innerHTML += `
                     <tr>
-                        <td>${r.nombre}</td>
+                        <td>${escHtml(r.nombre)}</td>
                         <td>${r.fechas}</td>
                         <td>${r.importeClinicaTexto}</td>
                         <td>${r.pct}%</td>
@@ -869,7 +900,7 @@
                 totalClinica += r.importeClinica;
                 totalFacultativo += r.importeFacultativo;
                 return `<tr>
-                    <td>${r.nombre}<\/td>
+                    <td>${escHtml(r.nombre)}<\/td>
                     <td>${r.fechas}<\/td>
                     <td>${r.importeClinicaTexto}<\/td>
                     <td>${r.pct}%<\/td>

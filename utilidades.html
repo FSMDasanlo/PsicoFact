@@ -133,7 +133,7 @@
         const db = getFirestore(app);
 
         let currentUid = null;
-        const colsToProcess = ['clinicas', 'sociedades', 'pacientes', 'citas', 'evaluaciones_completas'];
+        const colsToProcess = ['clinicas', 'sociedades', 'pacientes', 'citas', 'bloqueos_agenda', 'evaluaciones_completas'];
 
         onAuthStateChanged(auth, async (user) => {
             if (!user) { window.location.href = 'index.html'; return; }

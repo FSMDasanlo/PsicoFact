@@ -30,20 +30,25 @@ exports.calendario = onRequest({ region: 'europe-west1', maxInstances: 5, cors: 
         const hoy = new Date();
         const desde = new Date(hoy.getTime() - 60 * 86400000);
         const hasta = new Date(hoy.getTime() + 400 * 86400000);
-        const snap = await db.collection(`usuarios/${uid}/citas`)
-            .where('fecha', '>=', iso(desde))
-            .where('fecha', '<=', iso(hasta))
-            .limit(5000)
-            .get();
+        const [snap, blocks] = await Promise.all(['citas', 'bloqueos_agenda'].map(name =>
+            db.collection(`usuarios/${uid}/${name}`)
+                .where('fecha', '>=', iso(desde))
+                .where('fecha', '<=', iso(hasta))
+                .limit(5000)
+                .get()
+        ));
 
         const citas = snap.docs
             .map(d => ({ id: d.id, ...d.data() }))
             .filter(c => c.estado !== 'cancelled');
+        const reservas = blocks.docs.map(d => ({
+            ...d.data(), id: d.id, esBloqueo: true, paciente: 'Supervisión / preparación'
+        }));
 
         res.set('Content-Type', 'text/calendar; charset=utf-8');
         res.set('Content-Disposition', 'inline; filename="psicofact.ics"');
         res.set('Cache-Control', 'private, max-age=300');
-        res.status(200).send(construirIcs(citas));
+        res.status(200).send(construirIcs([...citas, ...reservas]));
     } catch (e) {
         console.error('Error generando calendario', e);
         res.status(500).send('Error');

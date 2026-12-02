@@ -83,6 +83,7 @@
         .tm-mini-grid .d.has2 { background: #48c9b0; font-weight: 700; }
         .tm-mini-grid .d.has3 { background: #1abc9c; color: white; font-weight: 700; }
         .tm-mini-grid .d.today { outline: 2px solid #e67e22; }
+        .solo-cita[hidden], .solo-bloqueo[hidden] { display: none !important; }
     </style>
     <script src="js/menu.js"></script>
 </head>
@@ -147,7 +148,7 @@
     <div id="modalCalendario" class="modal">
         <div class="modal-content" style="max-width: 800px;">
             <div class="agenda-header">
-                <h2>Vista Mensual de Sesiones</h2>
+                <h2>Vista Mensual de Agenda</h2>
                 <div style="display: flex; gap: 10px; align-items: center;">
                     <button class="btn-turquesa" onclick="changeCalendarMonth(-1)" style="padding: 5px 10px; cursor: pointer;">&larr;</button>
                     <button class="btn-turquesa" onclick="changeCalendarMonth(1)" style="padding: 5px 10px; cursor: pointer;">&rarr;</button>
@@ -171,6 +172,13 @@
                 <span class="close-modal" onclick="closeAppointmentModal()">&times;</span>
             </div>
             <form id="form-cita" class="form-grid">
+                <div class="form-group full-width">
+                    <label for="tipo-agenda">Tipo de reserva</label>
+                    <select id="tipo-agenda" onchange="setAgendaType()">
+                        <option value="cita">Cita de paciente</option>
+                        <option value="bloqueo">Supervisión / preparación</option>
+                    </select>
+                </div>
                 <div class="form-group full-width" style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 15px;">
                     <div>
                         <label for="fecha">Fecha</label>
@@ -185,13 +193,13 @@
                         <input type="number" id="duracion" name="duracion" value="60" min="15" step="15" style="width: 100%;">
                     </div>
                 </div>
-                <div class="form-group full-width">
+                <div class="form-group full-width solo-cita">
                     <label for="paciente-select">Paciente</label>
                     <select id="paciente-select" name="paciente" required onchange="handlePatientChange()">
                         <option value="">Seleccione un paciente...</option>
                     </select>
                 </div>
-                <div class="form-group full-width" style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 15px;">
+                <div class="form-group full-width solo-cita" style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 15px;">
                     <div>
                         <label for="sociedad-cita">Sociedad</label>
                         <input type="text" id="sociedad-cita" name="sociedad" readonly style="background-color: #f0f0f0; width: 100%;">
@@ -207,7 +215,7 @@
                         </select>
                     </div>
                 </div>
-                <div class="form-group full-width" style="display: flex; flex-direction: row; gap: 15px; align-items: flex-end; width: 100%;">
+                <div class="form-group full-width solo-cita" style="display: flex; flex-direction: row; gap: 15px; align-items: flex-end; width: 100%;">
                     <div style="flex: 2;">
                         <label for="importe-cita" style="white-space: nowrap; font-size: 0.95rem; font-weight: 700;">Sesión (€)</label>
                         <input type="number" id="importe-cita" name="importe" step="0.01" oninput="calculateFacultativoAmount()" style="width: 100%; padding: 12px; text-align: right; font-size: 1rem; border: 2px solid #ccc;">
@@ -226,11 +234,11 @@
                     </div>
                 </div>
                 <input type="hidden" id="porcentaje-clinica-cita">
-                <div class="form-group full-width">
+                <div class="form-group full-width solo-cita">
                     <label for="obs-cita">Observaciones</label>
                     <textarea id="obs-cita" name="observaciones" rows="3"></textarea>
                 </div>
-                <div class="form-group full-width">
+                <div class="form-group full-width solo-cita">
                     <label for="estado-cita">Estado de la Cita</label>
                     <select id="estado-cita" name="estado">
                         <option value="pending">Pendiente</option>
@@ -238,24 +246,27 @@
                         <option value="cancelled">Cancelada</option>
                     </select>
                 </div>
+                <div class="form-group full-width solo-bloqueo" hidden>
+                    <p style="color: #6b4c83; background: #f7f0fb; padding: 12px; border-radius: 8px;">Este tiempo quedará reservado en la agenda. No es una cita de paciente y no se incluirá en sesiones, importes ni facturas.</p>
+                </div>
                 
                 <!-- Sección para clonar/repetir cita -->
                 <div class="form-group full-width" style="background-color: #f1f8ff; padding: 15px; border-radius: 8px; border: 1px solid #cce5ff; margin-top: 10px;">
                     <label style="font-weight: 700; color: #004085; display: flex; align-items: center; gap: 10px; cursor: pointer; margin-bottom: 0;">
                         <input type="checkbox" id="repetir-cita" style="width: 20px; height: 20px; cursor: pointer;">
-                        Repetir esta cita semanalmente
+                        <span id="repetir-label">Repetir esta cita semanalmente</span>
                     </label>
                     <div id="repeticion-opciones" style="display: none; margin-top: 12px; align-items: center; gap: 10px; padding-left: 30px; font-weight: 600; color: #004085;">
                         <span>Crear</span>
                         <input type="number" id="repeticion-veces" value="1" min="1" max="12" style="width: 65px; padding: 8px; border: 1px solid #b8daff; border-radius: 4px; text-align: center;">
-                        <span>citas adicionales (una cada semana)</span>
+                        <span id="repeticion-unidades">citas adicionales (una cada semana)</span>
                     </div>
                 </div>
 
                 <input type="hidden" id="ref-cita" name="referenciaPaciente">
                 <div class="form-actions full-width">
                     <button type="button" id="delete-cita-btn" hidden style="border: none; background: #d63031; color: white; cursor: pointer; padding: 10px 15px; border-radius: 5px;" onclick="deleteEditingAppointment()">Eliminar cita</button>
-                    <button type="submit" class="btn-turquesa">Guardar Cita</button>
+                    <button type="submit" id="guardar-agenda-btn" class="btn-turquesa">Guardar Cita</button>
                     <button type="button" class="back-link" style="border:none; background:none; cursor:pointer;" onclick="closeAppointmentModal()">Cancelar</button>
                 </div>
             </form>
@@ -331,10 +342,22 @@
         </div>
     </div>
 
+    <div id="modalActualizarPaciente" class="modal" style="z-index: 2200;" role="dialog" aria-modal="true" aria-labelledby="actualizar-paciente-titulo" aria-describedby="actualizar-paciente-detalle">
+        <div class="modal-content" style="max-width: 500px; text-align: center; padding: 2.5rem 2rem; border-top: 6px solid var(--turquesa);">
+            <div style="font-size: 3rem; margin-bottom: 0.5rem;" aria-hidden="true">💶</div>
+            <h3 id="actualizar-paciente-titulo" style="margin: 0 0 0.7rem; color: var(--azul-oscuro); font-size: 1.35rem;">¿Actualizar la ficha del paciente?</h3>
+            <p id="actualizar-paciente-detalle" style="color: #555; font-size: 0.95rem; margin: 0 0 1.8rem; line-height: 1.5;"></p>
+            <div style="display: flex; gap: 12px; justify-content: center; flex-wrap: wrap;">
+                <button type="button" id="actualizar-paciente-no" class="back-link" style="border: none; background: none; cursor: pointer; font-size: 1rem; padding: 10px 20px;">Solo guardar la cita</button>
+                <button type="button" id="actualizar-paciente-si" class="btn-turquesa" style="padding: 10px 22px; font-size: 1rem;">Sí, actualizar ficha</button>
+            </div>
+        </div>
+    </div>
+
     <script src="js/config.js"></script>
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
-        import { getFirestore, collection, addDoc, getDocs, doc, updateDoc, deleteDoc, query, where, getDoc } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+        import { getFirestore, collection, addDoc, getDocs, doc, updateDoc, deleteDoc, query, where, getDoc, writeBatch } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
         import { getAuth, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 
         const firebaseConfig = window.APP_CONFIG.firebase;
@@ -369,8 +392,13 @@
         let centrosMasterData = [];
         let statesMasterData = [];
         let appointments = [];
+        let agendaBlocks = [];
+        let todayBlocks = [];
         let currentCalendarDate = new Date();
         let editingAppointmentId = null;
+        let editingBlockId = null;
+        let initialAppointmentAmount = '';
+        let savingAppointment = false;
         let wasCalendarOpen = false; // Flag para saber si venimos del calendario
         let wasTramosOpen = false; // Flag para saber si venimos de la agenda detallada (tramos)
         let currentSortField = 'fecha';
@@ -397,43 +425,24 @@
             return d;
         }
 
-        function getAppointmentEndMinutes(appointment) {
-            const [hours, minutes] = String(appointment.hora || '00:00').split(':').map(Number);
-            return (hours * 60) + minutes + Math.max(15, parseInt(appointment.duracion) || 60);
-        }
-
-        function hasAppointmentConflict(appointment, targetDate, targetTime) {
-            const [targetHours, targetMinutes] = targetTime.split(':').map(Number);
-            const targetStartMinutes = (targetHours * 60) + targetMinutes;
-            const targetEndMinutes = targetStartMinutes + Math.max(15, parseInt(appointment.duracion) || 60);
-
-            return appointments.some(otherAppointment => {
-                if (otherAppointment.id === appointment.id || otherAppointment.fecha !== targetDate) return false;
-                const [otherHours, otherMinutes] = String(otherAppointment.hora || '00:00').split(':').map(Number);
-                const otherStartMinutes = (otherHours * 60) + otherMinutes;
-                const otherEndMinutes = getAppointmentEndMinutes(otherAppointment);
-                return targetStartMinutes < otherEndMinutes && otherStartMinutes < targetEndMinutes;
-            });
-        }
-
         async function findAppointmentConflict(appointment) {
-            const appointmentsForDay = await getDocs(query(
-                uCol("citas"),
-                where("fecha", "==", appointment.fecha)
+            const start = new Date(`${appointment.fecha}T${appointment.hora}:00`).getTime();
+            const end = start + Math.max(15, parseInt(appointment.duracion, 10) || 60) * 60000;
+            const previous = new Date(`${appointment.fecha}T00:00:00`);
+            previous.setDate(previous.getDate() - 1);
+            const lastDay = formatIsoDate(new Date(end - 1));
+            const constraints = [where("fecha", ">=", formatIsoDate(previous)), where("fecha", "<=", lastDay)];
+            const snapshots = await Promise.all(['citas', 'bloqueos_agenda'].map(name =>
+                getDocs(query(uCol(name), ...constraints))
             ));
-            const [startHours, startMinutes] = String(appointment.hora || '00:00').split(':').map(Number);
-            const appointmentStartMinutes = (startHours * 60) + startMinutes;
-            const appointmentEndMinutes = getAppointmentEndMinutes(appointment);
-
-            return appointmentsForDay.docs
-                .map(appointmentDoc => ({ id: appointmentDoc.id, ...appointmentDoc.data() }))
-                .find(otherAppointment => {
-                    if (otherAppointment.id === appointment.id) return false;
-                    const [otherStartHours, otherStartMinutes] = String(otherAppointment.hora || '00:00').split(':').map(Number);
-                    const otherStart = (otherStartHours * 60) + otherStartMinutes;
-                    const otherEnd = getAppointmentEndMinutes(otherAppointment);
-                    return appointmentStartMinutes < otherEnd && otherStart < appointmentEndMinutes;
-                });
+            return snapshots.flatMap((snap, index) => snap.docs.map(d => ({
+                ...d.data(), id: d.id, esBloqueo: index === 1
+            }))).find(other => {
+                if (other.id === appointment.id && other.esBloqueo === !!appointment.esBloqueo) return false;
+                const otherStart = new Date(`${other.fecha}T${other.hora}:00`).getTime();
+                const otherEnd = otherStart + Math.max(15, parseInt(other.duracion, 10) || 60) * 60000;
+                return start < otherEnd && otherStart < end;
+            });
         }
 
         function formatIsoDate(dateObj) {
@@ -474,6 +483,7 @@
         const MESES = ["Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"];
 
         function citaBaseColor(cita) {
+            if (cita.esBloqueo) return '#8e44ad';
             const centroInfo = centrosMasterData.find(c => c.nombre === cita.centro);
             const clinicInfo = clinicsMasterData.find(c => c.nombre === cita.clinica);
             return (centroInfo && centroInfo.color) || (clinicInfo && clinicInfo.color) || '#3498db';
@@ -481,10 +491,10 @@
 
         window.tramosGoDay = (dateKey) => { setTramosView('day'); openTramosModal(dateKey); };
         window.tramosGoMonth = (dateKey) => { setTramosView('month'); openTramosModal(dateKey); };
-        window.tramosEditCita = (id) => {
+        window.tramosEditCita = (id, esBloqueo = false) => {
             window.markTramosReturn();
             window.closeTramosModal();
-            setTimeout(() => window.editAppointment(id), 50);
+            setTimeout(() => esBloqueo ? editBlock(id) : window.editAppointment(id), 50);
         };
 
         function setTramosView(view) {
@@ -513,7 +523,9 @@
                     <span class="tm-num" onclick="window.tramosGoDay('${key}')" title="Ver el día">${day}</span>`;
                 dayCitas.forEach(c => {
                     const col = citaBaseColor(c);
-                    html += `<span class="tm-chip${c.estado === 'cancelled' ? ' cancelled' : ''}" style="border-left-color:${col}; background:${col}22;" title="${escHtml(c.paciente)} - ${escHtml(getStatusLabel(c.estado))}" onclick="window.tramosEditCita('${c.id}')">${escHtml(c.hora)} ${escHtml(c.paciente)}</span>`;
+                    const label = c.esBloqueo ? 'Supervisión / preparación' : c.paciente;
+                    const status = c.esBloqueo ? 'Tiempo reservado' : getStatusLabel(c.estado);
+                    html += `<span class="tm-chip${c.estado === 'cancelled' ? ' cancelled' : ''}" style="border-left-color:${col}; background:${col}22;" title="${escHtml(label)} - ${escHtml(status)}" onclick="window.tramosEditCita('${c.id}', ${!!c.esBloqueo})">${escHtml(c.hora)} ${escHtml(label)}</span>`;
                 });
                 html += '</div>';
             }
@@ -538,7 +550,7 @@
                     const key = `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
                     const n = conteo[key] || 0;
                     const cls = n === 0 ? '' : (n <= 2 ? ' has' : (n <= 5 ? ' has2' : ' has3'));
-                    html += `<div class="d${cls}${key === todayStr ? ' today' : ''}" title="${n ? n + (n === 1 ? ' cita' : ' citas') : ''}" onclick="window.tramosGoDay('${key}')">${day}</div>`;
+                    html += `<div class="d${cls}${key === todayStr ? ' today' : ''}" title="${n ? n + (n === 1 ? ' reserva' : ' reservas') : ''}" onclick="window.tramosGoDay('${key}')">${day}</div>`;
                 }
                 html += '</div></div>';
             }
@@ -564,7 +576,7 @@
 
         async function init() {
             const snapP = await getDocs(uCol("pacientes"));
-            patientsMaster = snapP.docs.map(d => d.data());
+            patientsMaster = snapP.docs.map(d => ({ ...d.data(), id: d.id }));
             const snapC = await getDocs(uCol("clinicas"));
             clinicsMasterData = snapC.docs.map(d => d.data());
             const snapCentros = await getDocs(uCol("centros"));
@@ -676,8 +688,10 @@
             if (!porcentajeFacultativoManual) {
                 porcentajeInput.value = pct;
             }
-            const facAmount = (total * pct) / 100;
-            document.getElementById('importe-facultativo').value = facAmount.toFixed(2);
+            const totalCents = Math.round(total * 100);
+            const percentageHundredths = Math.round(pct * 100);
+            const facCents = Math.ceil(totalCents * percentageHundredths / 10000);
+            document.getElementById('importe-facultativo').value = (facCents / 100).toFixed(2);
         };
 
         function handlePatientChange() {
@@ -724,6 +738,7 @@
                 document.getElementById('ref-cita').value = '';
                 document.getElementById('por-seguro').checked = false;
             }
+            initialAppointmentAmount = document.getElementById('importe-cita').value;
         }
 
         function getStatusLabel(estado) {
@@ -750,9 +765,9 @@
             
             let q;
             if (!paciente && !estado) {
-                const hoy = new Date().toISOString().split('T')[0];
+                const hoy = formatIsoDate(new Date());
                 q = query(uCol("citas"), where("fecha", "==", hoy));
-                if (titleEl) titleEl.textContent = "Citas de Hoy";
+                if (titleEl) titleEl.textContent = "Agenda de Hoy";
             } else {
                 let constraints = [];
                 if (paciente) constraints.push(where("paciente", "==", paciente));
@@ -763,6 +778,18 @@
             
             const snap = await getDocs(q);
             appointments = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+            if (!paciente && !estado) {
+                try {
+                    const blocks = await getDocs(query(uCol("bloqueos_agenda"), where("fecha", "==", formatIsoDate(new Date()))));
+                    todayBlocks = blocks.docs.map(d => ({ ...d.data(), id: d.id, esBloqueo: true }));
+                } catch (error) {
+                    todayBlocks = [];
+                    console.error('Error cargando reservas:', error);
+                    showToast('No se pudieron cargar las reservas de supervisión.', 'error');
+                }
+            } else {
+                todayBlocks = [];
+            }
             renderAgenda();
         }
 
@@ -781,7 +808,10 @@
             tbody.innerHTML = '';
             
             // Ordenar dinámicamente
-            appointments.sort((a, b) => {
+            const showBlocks = !document.getElementById('filtro-paciente').value && !document.getElementById('filtro-estado').value;
+            const today = formatIsoDate(new Date());
+            const entries = [...appointments, ...(showBlocks ? todayBlocks.filter(block => block.fecha === today) : [])];
+            entries.sort((a, b) => {
                 let valA = a[currentSortField] || '';
                 let valB = b[currentSortField] || '';
 
@@ -804,7 +834,21 @@
             const hoyStr = now.toISOString().split('T')[0];
             const horaActual = now.toTimeString().split(' ')[0].substring(0, 5); // HH:mm
 
-            appointments.forEach(app => {
+            entries.forEach(app => {
+                if (app.esBloqueo) {
+                    const row = document.createElement('tr');
+                    row.innerHTML = `
+                        <td>${escHtml(app.hora)}</td>
+                        <td><strong style="color:#8e44ad;">Supervisión / preparación</strong></td>
+                        <td>Tiempo reservado (${parseInt(app.duracion, 10)} min)</td>
+                        <td>—</td><td>Reservado</td>
+                        <td style="text-align:center; white-space:nowrap;">
+                            <a href="javascript:void(0)" class="action-icon" onclick="editBlock('${app.id}')" title="Editar">✏️</a>
+                            <a href="javascript:void(0)" class="action-icon" onclick="deleteBlock('${app.id}')" title="Eliminar">🗑️</a>
+                        </td>`;
+                    tbody.appendChild(row);
+                    return;
+                }
                 const clinicInfo = clinicsMasterData.find(c => c.nombre === app.clinica);
                 const clinicColor = clinicInfo ? clinicInfo.color : '#3498db';
                 
@@ -860,10 +904,28 @@
             });
         }
 
+        function setAgendaType() {
+            const isBlock = document.getElementById('tipo-agenda').value === 'bloqueo';
+            document.querySelectorAll('.solo-cita').forEach(el => {
+                el.hidden = isBlock;
+                el.querySelectorAll('input, select, textarea').forEach(input => { input.disabled = isBlock; });
+            });
+            document.querySelectorAll('.solo-bloqueo').forEach(el => { el.hidden = !isBlock; });
+            document.getElementById('paciente-select').required = !isBlock;
+            document.getElementById('modalCita').querySelector('h2').textContent = isBlock
+                ? (editingBlockId ? 'Editar reserva' : 'Nueva reserva')
+                : (editingAppointmentId ? 'Editar Cita' : 'Nueva Cita');
+            document.getElementById('guardar-agenda-btn').textContent = isBlock ? 'Guardar reserva' : 'Guardar Cita';
+            document.getElementById('delete-cita-btn').textContent = isBlock ? 'Eliminar reserva' : 'Eliminar cita';
+            document.getElementById('repetir-label').textContent = isBlock ? 'Repetir esta reserva semanalmente' : 'Repetir esta cita semanalmente';
+            document.getElementById('repeticion-unidades').textContent = isBlock ? 'reservas adicionales (una cada semana)' : 'citas adicionales (una cada semana)';
+        }
+        window.setAgendaType = setAgendaType;
+
         function openAppointmentModal(title = "Nueva Cita", preselectedDate = null, preselectedTime = null) {
             const modal = document.getElementById('modalCita');
             modal.querySelector('h2').textContent = title;
-            document.getElementById('delete-cita-btn').hidden = title !== "Editar Cita";
+            document.getElementById('delete-cita-btn').hidden = title === "Nueva Cita";
             
             // Ajuste 3: Si el calendario está visible (en fondo), marcamos que volvemos a él
             if (document.getElementById('modalCalendario').style.display === 'flex') {
@@ -878,6 +940,7 @@
             if (title === "Nueva Cita") {
                 document.getElementById('form-cita').reset();
                 porcentajeFacultativoManual = false;
+                initialAppointmentAmount = '';
                 document.getElementById('fecha').value = preselectedDate || new Date().toISOString().split('T')[0];
                 if (preselectedTime) document.getElementById('hora').value = preselectedTime;
                 
@@ -886,6 +949,10 @@
                 if (estadoCita) estadoCita.value = 'pending';
                 
                 editingAppointmentId = null;
+                editingBlockId = null;
+                document.getElementById('tipo-agenda').value = 'cita';
+                document.getElementById('tipo-agenda').disabled = false;
+                setAgendaType();
             }
             modal.style.display = 'flex';
         }
@@ -921,6 +988,10 @@
             }
         }
         async function deleteEditingAppointment() {
+            if (editingBlockId) {
+                await deleteBlock(editingBlockId, true);
+                return;
+            }
             if (!editingAppointmentId) return;
             if (!confirm('¿Está seguro de que desea eliminar esta cita?')) return;
 
@@ -932,9 +1003,13 @@
         function editAppointment(id) {
             const app = appointments.find(a => a.id === id);
             editingAppointmentId = id;
+            editingBlockId = null;
             
             // Primero abrimos el modal (esto hace el reset de campos de repeticion y sets flags)
             openAppointmentModal("Editar Cita");
+            document.getElementById('tipo-agenda').value = 'cita';
+            document.getElementById('tipo-agenda').disabled = true;
+            setAgendaType();
 
             const estadoCita = document.getElementById('estado-cita');
             
@@ -948,7 +1023,7 @@
             ['fecha', 'hora', 'sociedad', 'clinica', 'centro', 'importe', 'importe_facultativo', 'observaciones', 'estado'].forEach(f => {
                 const el = document.getElementById(f === 'observaciones' ? 'obs-cita' : (f === 'sociedad' ? 'sociedad-cita' : (f === 'clinica' ? 'clinica-cita' : (f === 'centro' ? 'centro-cita' : (f === 'importe' ? 'importe-cita' : (f === 'importe_facultativo' ? 'importe-facultativo' : (f === 'porcentaje_facultativo' ? 'porcentaje-facultativo-cita' : (f === 'estado' ? 'estado-cita' : f))))))));
                 if(el) {
-                    el.value = app[f] || (f === 'estado' ? 'pending' : '');
+                    el.value = f === 'estado' ? (app[f] || 'pending') : (app[f] ?? '');
                 }
             });
 
@@ -975,11 +1050,110 @@
             document.getElementById('duracion').value = app.duracion || 60;
             
             window.calculateFacultativoAmount();
+            initialAppointmentAmount = document.getElementById('importe-cita').value;
         }
+
+        function editBlock(id) {
+            const block = (wasTramosOpen ? agendaBlocks : todayBlocks).find(item => item.id === id);
+            if (!block) {
+                showToast('No se encuentra la reserva. Actualiza la agenda.', 'error');
+                return;
+            }
+            editingAppointmentId = null;
+            editingBlockId = id;
+            openAppointmentModal('Editar reserva');
+            document.getElementById('tipo-agenda').value = 'bloqueo';
+            document.getElementById('tipo-agenda').disabled = true;
+            setAgendaType();
+            document.getElementById('fecha').value = block.fecha;
+            document.getElementById('hora').value = block.hora;
+            document.getElementById('duracion').value = block.duracion;
+        }
+
+        async function deleteBlock(id, fromModal = false) {
+            if (!confirm('¿Está seguro de que desea eliminar esta reserva de supervisión?')) return;
+            try {
+                await deleteDoc(uDoc('bloqueos_agenda', id));
+                editingBlockId = null;
+                if (fromModal) closeAppointmentModal();
+                await loadFilteredAppointments();
+            } catch (error) {
+                console.error('Error al eliminar la reserva:', error);
+                showToast('No se pudo eliminar la reserva.', 'error');
+            }
+        }
+        window.editBlock = editBlock;
+        window.deleteBlock = deleteBlock;
+
+        function repeatedDates(data) {
+            if (!document.getElementById('repetir-cita').checked) return [];
+            const count = parseInt(document.getElementById('repeticion-veces').value, 10) || 0;
+            const base = new Date(`${data.fecha}T12:00:00`);
+            return Array.from({ length: count }, (_, index) => {
+                const next = new Date(base);
+                next.setDate(base.getDate() + (index + 1) * 7);
+                return formatIsoDate(next);
+            });
+        }
+
+        async function checkAgendaConflicts(data, id, esBloqueo, dates) {
+            for (const [index, fecha] of [data.fecha, ...dates].entries()) {
+                const conflict = await findAppointmentConflict({
+                    id: index === 0 ? id : null, esBloqueo, fecha, hora: data.hora, duracion: data.duracion
+                });
+                if (conflict) {
+                    const label = conflict.esBloqueo ? 'una reserva de supervisión' : `la cita de ${conflict.paciente}`;
+                    showToast(`Conflicto el ${window.formatDate(fecha)}: ${label} a las ${conflict.hora} se solapa por duración.`, 'error');
+                    return false;
+                }
+            }
+            return true;
+        }
+
+        async function saveBlock(data) {
+            const duration = Number(data.duracion);
+            const [hours, minutes] = data.hora.split(':').map(Number);
+            if (!Number.isInteger(duration) || duration < 15 || hours * 60 + minutes + duration > 1440) {
+                showToast('La reserva debe durar al menos 15 minutos y terminar el mismo día.', 'error');
+                return;
+            }
+            const block = { fecha: data.fecha, hora: data.hora, duracion: duration, tipo: 'supervision' };
+            const dates = repeatedDates(data);
+            if (!await checkAgendaConflicts(block, editingBlockId, true, dates)) return;
+            const batch = writeBatch(db);
+            if (editingBlockId) batch.update(uDoc('bloqueos_agenda', editingBlockId), block);
+            else batch.set(doc(uCol('bloqueos_agenda')), block);
+            dates.forEach(fecha => batch.set(doc(uCol('bloqueos_agenda')), { ...block, fecha }));
+            await batch.commit();
+            showToast('Reserva de supervisión guardada.', 'success');
+            await loadFilteredAppointments();
+            closeAppointmentModal();
+        }
+
         document.getElementById('form-cita').onsubmit = async function(e) {
             e.preventDefault();
-            const formData = new FormData(e.target);
+            if (savingAppointment) return;
+            savingAppointment = true;
+            try {
+                await saveAppointment(e.target);
+            } catch (error) {
+                console.error('Error al guardar la reserva:', error);
+                const message = document.getElementById('tipo-agenda').value === 'bloqueo'
+                    ? 'No se pudo completar el guardado. Revisa la agenda antes de volver a intentarlo.'
+                    : 'No se pudo completar el guardado. Revisa la agenda y la ficha antes de volver a intentarlo.';
+                showToast(message, 'error');
+            } finally {
+                savingAppointment = false;
+            }
+        };
+
+        async function saveAppointment(form) {
+            const formData = new FormData(form);
             const data = Object.fromEntries(formData);
+            if (document.getElementById('tipo-agenda').value === 'bloqueo') {
+                await saveBlock(data);
+                return;
+            }
             data.por_seguro = document.getElementById('por-seguro').checked;
             data.porcentaje_facultativo_manual = porcentajeFacultativoManual;
 
@@ -991,16 +1165,19 @@
                 }
             }
 
-            const conflicto = await findAppointmentConflict({
-                id: editingAppointmentId,
-                fecha: data.fecha,
-                hora: data.hora,
-                duracion: data.duracion
-            });
+            const repeatDates = repeatedDates(data);
+            if (!await checkAgendaConflicts(data, editingAppointmentId, false, repeatDates)) return;
 
-            if (conflicto) {
-                showToast(`Conflicto: la cita de ${conflicto.paciente} a las ${conflicto.hora} se solapa por duración.`, 'error');
-                return;
+            const amountChanged = data.importe !== initialAppointmentAmount &&
+                (data.importe === '' || initialAppointmentAmount === '' || Number(data.importe) !== Number(initialAppointmentAmount));
+            let patientToUpdate = null;
+            if (amountChanged && await showUpdatePatientConfirm(data)) {
+                const matches = patientsMaster.filter(p => `${p.nombre} ${p.apellidos}` === data.paciente);
+                if (matches.length !== 1) {
+                    showToast('No se puede identificar de forma única la ficha del paciente. La cita no se ha guardado.', 'error');
+                    return;
+                }
+                patientToUpdate = matches[0];
             }
 
             // Ajuste 2: Evitar estado "Pendiente" en citas pasadas
@@ -1011,7 +1188,6 @@
                     showToast("No se puede poner una cita pasada como Pendiente. Se marcará como Cancelada.", "warning");
                     data.estado = 'cancelled';
                 }
-                await updateDoc(uDoc("citas", editingAppointmentId), data);
             } else {
                 // Si es nueva y es pasada
                 if (data.fecha < hoyStr && data.estado === 'pending') {
@@ -1020,22 +1196,32 @@
                 } else if (!data.estado) {
                     data.estado = 'pending';
                 }
+            }
+            if (patientToUpdate) {
+                const patientData = {
+                    importe_sesion: data.importe,
+                    porcentaje_facultativo: data.porcentaje_facultativo
+                };
+                const batch = writeBatch(db);
+                if (editingAppointmentId) {
+                    batch.update(uDoc("citas", editingAppointmentId), data);
+                } else {
+                    batch.set(doc(uCol("citas")), data);
+                }
+                batch.update(uDoc("pacientes", patientToUpdate.id), patientData);
+                await batch.commit();
+                Object.assign(patientToUpdate, patientData);
+                showToast('Cita y ficha del paciente actualizadas.', 'success');
+            } else if (editingAppointmentId) {
+                await updateDoc(uDoc("citas", editingAppointmentId), data);
+            } else {
                 await addDoc(uCol("citas"), data);
             }
             
             // Lógica de Repetición (Clonado Semanal)
-            const repetir = document.getElementById('repetir-cita').checked;
-            const veces = parseInt(document.getElementById('repeticion-veces').value) || 0;
-            
-            if (repetir && veces > 0) {
+            if (repeatDates.length > 0) {
                 let creadas = 0;
-                const baseDate = new Date(`${data.fecha}T${data.hora}`);
-                
-                for (let i = 1; i <= veces; i++) {
-                    const nextDate = new Date(baseDate);
-                    nextDate.setDate(baseDate.getDate() + (i * 7));
-                    const nextDateStr = nextDate.toISOString().split('T')[0];
-                    
+                for (const nextDateStr of repeatDates) {
                     // Clonamos los datos con la nueva fecha
                     const nextData = { ...data, fecha: nextDateStr, estado: 'pending' };
                     
@@ -1079,7 +1265,30 @@
             }
 
             closeAppointmentModal();
-        };
+        }
+
+        function showUpdatePatientConfirm(data) {
+            return new Promise((resolve) => {
+                const modal = document.getElementById('modalActualizarPaciente');
+                const amount = data.importe === '' ? 'sin importe' : `${Number(data.importe).toFixed(2)} €`;
+                document.getElementById('actualizar-paciente-detalle').textContent =
+                    `Has cambiado el importe de la sesión de ${data.paciente}. ¿Quieres guardar en su ficha el importe (${amount}) y el porcentaje del facultativo (${data.porcentaje_facultativo} %)? Si eliges «Solo guardar la cita», la ficha no cambiará.`;
+                const yes = document.getElementById('actualizar-paciente-si');
+                const no = document.getElementById('actualizar-paciente-no');
+                const cleanup = (result) => {
+                    modal.style.display = 'none';
+                    yes.removeEventListener('click', onYes);
+                    no.removeEventListener('click', onNo);
+                    resolve(result);
+                };
+                const onYes = () => cleanup(true);
+                const onNo = () => cleanup(false);
+                yes.addEventListener('click', onYes);
+                no.addEventListener('click', onNo);
+                modal.style.display = 'flex';
+                no.focus();
+            });
+        }
 
         async function findSameDayAppointments(patientName, date) {
             const sameDayQuery = query(
@@ -1196,9 +1405,21 @@
             const lastDayNext = new Date(nextYear, nextMonth + 1, 0).getDate();
             const endStr = `${nextYear}-${String(nextMonth + 1).padStart(2, '0')}-${String(lastDayNext).padStart(2, '0')}`;
 
-            const q = query(uCol("citas"), where("fecha", ">=", startStr), where("fecha", "<=", endStr));
-            const snap = await getDocs(q);
-            const citasCalendar = snap.docs.map(d => d.data());
+            const constraints = [where("fecha", ">=", startStr), where("fecha", "<=", endStr)];
+            let snap, blocks;
+            try {
+                [snap, blocks] = await Promise.all(['citas', 'bloqueos_agenda'].map(name =>
+                    getDocs(query(uCol(name), ...constraints))
+                ));
+            } catch (error) {
+                console.error('Error cargando el calendario:', error);
+                container.textContent = 'No se pudieron cargar las citas y reservas del calendario.';
+                return;
+            }
+            const citasCalendar = [
+                ...snap.docs.map(d => d.data()),
+                ...blocks.docs.map(d => ({ ...d.data(), esBloqueo: true }))
+            ];
 
             container.innerHTML = '';
             container.appendChild(renderMonth(currentYear, currentMonth, citasCalendar));
@@ -1289,13 +1510,16 @@
                     dayEl.classList.add('has-appointment');
                     
                     // Lógica de colores y marcas según estado
-                    const hasPending = dayCitas.some(c => c.estado === 'pending');
+                    const hasPending = dayCitas.some(c => c.estado === 'pending' || c.esBloqueo);
                     const allCompleted = dayCitas.every(c => c.estado === 'completed');
                     const allCancelled = dayCitas.every(c => c.estado === 'cancelled');
 
                     let content = `<span>${day}</span>`;
                     
-                    if (allCompleted) {
+                    if (dayCitas.every(c => c.esBloqueo)) {
+                        dayEl.style.backgroundColor = '#eadcf1';
+                        dayEl.style.color = '#6b327e';
+                    } else if (allCompleted) {
                         dayEl.style.backgroundColor = '#d1ecf1'; // Azul pastel (Realizadas)
                         dayEl.style.color = '#0c5460';
                         content += `<span style="position: absolute; bottom: 2px; font-size: 0.6rem;">✅</span>`;
@@ -1311,7 +1535,9 @@
                     dayEl.innerHTML = content;
                     dayEl.style.position = 'relative';
 
-                    const tooltip = dayCitas.map(c => `${c.paciente} (${c.hora}) - ${getStatusLabel(c.estado)}`).join('\n');
+                    const tooltip = dayCitas.map(c => c.esBloqueo
+                        ? `Supervisión / preparación (${c.hora}) - Tiempo reservado`
+                        : `${c.paciente} (${c.hora}) - ${getStatusLabel(c.estado)}`).join('\n');
                     dayEl.title = tooltip;
                 }
                 
@@ -1364,10 +1590,20 @@
 
             // Fetch appointments for the visible range
             const renderId = ++tramosRenderId;
-            const q = query(uCol("citas"), where("fecha", ">=", range.start), where("fecha", "<=", range.end));
-            const snap = await getDocs(q);
+            const constraints = [where("fecha", ">=", range.start), where("fecha", "<=", range.end)];
+            let snap, blocks;
+            try {
+                [snap, blocks] = await Promise.all(['citas', 'bloqueos_agenda'].map(name =>
+                    getDocs(query(uCol(name), ...constraints))
+                ));
+            } catch (error) {
+                console.error('Error cargando la agenda detallada:', error);
+                if (renderId === tramosRenderId) container.textContent = 'No se pudieron cargar las citas y reservas de la agenda.';
+                return;
+            }
             if (renderId !== tramosRenderId) return; // se pidió otra vista mientras cargaba
             const citasRange = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+            agendaBlocks = blocks.docs.map(d => ({ ...d.data(), id: d.id, esBloqueo: true }));
 
             // Asegurar que las citas del rango estén disponibles para editAppointment
             citasRange.forEach(c => {
@@ -1379,9 +1615,10 @@
                     appointments[index] = c;
                 }
             });
+            citasRange.push(...agendaBlocks);
 
             if (view === 'month' || view === 'year') {
-                const visibles = tramosViewConfig.onlyPending ? citasRange.filter(c => c.estado === 'pending') : citasRange;
+                const visibles = tramosViewConfig.onlyPending ? citasRange.filter(c => c.esBloqueo || c.estado === 'pending') : citasRange;
                 container.innerHTML = view === 'month' ? renderTramosMonth(range.start, visibles) : renderTramosYear(range.start, visibles);
                 return;
             }
@@ -1419,7 +1656,7 @@
                 dayMaps[d] = {};
                 const dayCitas = citasRange.filter(c => {
                     if (c.fecha !== d) return false;
-                    if (tramosViewConfig.onlyPending && c.estado !== 'pending') return false;
+                    if (tramosViewConfig.onlyPending && !c.esBloqueo && c.estado !== 'pending') return false;
                     return true;
                 });
                 dayCitas.forEach(cita => {
@@ -1449,7 +1686,9 @@
                         const clinicInfo = clinicsMasterData.find(c => c.nombre === cita.clinica);
                         const centroInfo = centrosMasterData.find(c => c.nombre === cita.centro);
                         let baseColor = '#3498db';
-                        if (centroInfo && centroInfo.color) {
+                        if (cita.esBloqueo) {
+                            baseColor = '#8e44ad';
+                        } else if (centroInfo && centroInfo.color) {
                             baseColor = centroInfo.color;
                         } else if (clinicInfo && clinicInfo.color) {
                             baseColor = clinicInfo.color;
@@ -1462,11 +1701,11 @@
                         html += `<td rowspan="${rowspan}" style="border: 2px solid ${isCancelled ? '#d63031' : baseColor}; padding: 3px; background: ${appointmentColor}; cursor: pointer; text-align: center; vertical-align: top;"
                                     ondragover="window.handleDragOver(event)" ondragleave="window.handleDragLeave(event)" ondrop="window.handleDrop(event, '${d}', '${timeStr}')">
                                     <div style="font-weight: 600; color: ${appointmentTextColor}; height: 100%;"
-                                        draggable="true" ondragstart="window.handleDragStart(event, '${cita.id}')" ondragend="window.handleDragEnd(event)"
-                                        onclick="window.markTramosReturn(); window.closeTramosModal(); setTimeout(() => window.editAppointment('${cita.id}'), 50)">
+                                        draggable="true" ondragstart="window.handleDragStart(event, '${cita.id}', ${!!cita.esBloqueo})" ondragend="window.handleDragEnd(event)"
+                                        onclick="window.tramosEditCita('${cita.id}', ${!!cita.esBloqueo})">
                                         <div style="font-size: 0.7rem; color: #555;">${cita.hora} <span style="opacity:0.8;">(${durMin}min)</span></div>
-                                        <div style="font-weight: 700; margin-top: 1px;">${cita.paciente}</div>
-                                        <div style="font-size: 0.65rem; color: #666; font-weight: 400; margin-top: 1px;">${cita.clinica}${cita.centro ? ' / ' + cita.centro : ''}</div>
+                                        <div style="font-weight: 700; margin-top: 1px;">${cita.esBloqueo ? 'Supervisión / preparación' : escHtml(cita.paciente)}</div>
+                                        <div style="font-size: 0.65rem; color: #666; font-weight: 400; margin-top: 1px;">${cita.esBloqueo ? 'Tiempo reservado' : escHtml(cita.clinica) + (cita.centro ? ' / ' + escHtml(cita.centro) : '')}</div>
                                     </div>
                                  </td>`;
                     } else {
@@ -1504,7 +1743,7 @@
 
         async function refreshPatientsList() {
             const snapP = await getDocs(uCol("pacientes"));
-            patientsMaster = snapP.docs.map(d => d.data());
+            patientsMaster = snapP.docs.map(d => ({ ...d.data(), id: d.id }));
             populatePatientDropdown();
             showToast('Lista de pacientes actualizada.', 'success');
         }
@@ -1530,14 +1769,14 @@
 
         setupTramosControls();
 
-        window.handleDragStart = function(e, appointmentId) {
-            const app = appointments.find(a => a.id === appointmentId);
+        window.handleDragStart = function(e, appointmentId, esBloqueo = false) {
+            const app = (esBloqueo ? agendaBlocks : appointments).find(a => a.id === appointmentId);
             if (app && app.estado === 'completed') {
                 showToast("No se puede mover una cita ya realizada.", "error");
                 e.preventDefault();
                 return;
             }
-            e.dataTransfer.setData('text/plain', appointmentId);
+            e.dataTransfer.setData('text/plain', JSON.stringify({ id: appointmentId, esBloqueo }));
             e.target.style.opacity = '0.5';
         };
 
@@ -1558,17 +1797,23 @@
         window.handleDrop = async function(e, targetDate, targetTime) {
             e.preventDefault();
             e.currentTarget.style.background = '';
-            const appointmentId = e.dataTransfer.getData('text/plain');
-            if (!appointmentId) return;
-
-            const app = appointments.find(a => a.id === appointmentId);
+            const payload = e.dataTransfer.getData('text/plain');
+            if (!payload) return;
+            let dragged;
+            try { dragged = JSON.parse(payload); } catch (error) {
+                console.error('Datos de arrastre inválidos:', error);
+                showToast('No se pudo identificar la reserva que se está moviendo.', 'error');
+                return;
+            }
+            const app = (dragged.esBloqueo ? agendaBlocks : appointments).find(a => a.id === dragged.id);
             if (!app) return;
 
             // Si es el mismo destino, no hacemos nada
             if (app.fecha === targetDate && app.hora === targetTime) return;
 
-            if (hasAppointmentConflict(app, targetDate, targetTime)) {
-                showToast(`No se puede mover la cita: se solapa con otra cita el ${window.formatDate(targetDate)} a las ${targetTime}.`, "error");
+            const [hours, minutes] = targetTime.split(':').map(Number);
+            if (dragged.esBloqueo && hours * 60 + minutes + Number(app.duracion) > 1440) {
+                showToast('La reserva debe terminar el mismo día.', 'error');
                 return;
             }
 
@@ -1579,16 +1824,16 @@
             }
 
             // 2.- Pedir confirmación
-            const confirmMsg = `¿Desea mover la cita de ${app.paciente} al día ${window.formatDate(targetDate)} a las ${targetTime}?`;
+            const confirmMsg = dragged.esBloqueo
+                ? `¿Desea mover la reserva de supervisión al día ${window.formatDate(targetDate)} a las ${targetTime}?`
+                : `¿Desea mover la cita de ${app.paciente} al día ${window.formatDate(targetDate)} a las ${targetTime}?`;
             if (confirm(confirmMsg)) {
                 try {
-                    // Actualizar en Firestore
-                    await updateDoc(uDoc("citas", appointmentId), {
-                        fecha: targetDate,
-                        hora: targetTime,
-                        estado: 'pending' // Asegurar que sea Pendiente si se mueve (aunque ya lo debería ser)
-                    });
-                    showToast("Cita movida correctamente.", "success");
+                    if (!await checkAgendaConflicts({ ...app, fecha: targetDate, hora: targetTime }, app.id, !!dragged.esBloqueo, [])) return;
+                    const changes = { fecha: targetDate, hora: targetTime };
+                    if (!dragged.esBloqueo) changes.estado = 'pending';
+                    await updateDoc(uDoc(dragged.esBloqueo ? 'bloqueos_agenda' : 'citas', app.id), changes);
+                    showToast(dragged.esBloqueo ? 'Reserva movida correctamente.' : 'Cita movida correctamente.', "success");
                     // Recargar vistas
                     loadFilteredAppointments();
                     openTramosModal(targetDate); // Refrescar el modal de tramos

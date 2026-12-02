@@ -111,6 +111,7 @@
                     <input type="text" id="ia-input" placeholder="Ej: ¿Cuántas citas hay completadas? o ¿Quién es el paciente más frecuente?" style="flex:1; padding:8px; border:1px solid #ccc; border-radius:4px; font-size:0.9rem;">
                     <button onclick="askIA()" id="ia-btn" class="btn-turquesa" style="padding:8px 15px;">Preguntar</button>
                 </div>
+                <div style="font-size:0.8rem; color:#526779; margin-top:8px;">La IA consulta las citas visibles. Para los ejemplos indicados se calculan resúmenes locales; si la consulta es demasiado grande, acota los resultados con los filtros.</div>
                 <div id="ia-response" style="margin-top:10px; font-size:0.85rem; line-height:1.4; color:#2c3e50; border-top:1px solid #d6eaf8; padding-top:10px; display:none;"></div>
             </div>
 
@@ -151,7 +152,48 @@
         const auth = getAuth(app);
         let currentUid = null;
         let appointments = [];
+        let visibleAppointments = [];
+        let resultsVersion = 0;
         const uCol = (name) => collection(db, "usuarios", currentUid, name);
+
+        function summarizeQuestion(question, data) {
+            const normalized = question.toLowerCase().normalize('NFD')
+                .replace(/[\u0300-\u036f]/g, '').replace(/[¿?¡!.,]/g, '').trim();
+
+            if (/^cuantas citas (hay|son|estan)( completadas| realizadas)?$/.test(normalized)) {
+                if (/( completadas| realizadas)$/.test(normalized)) {
+                    return {
+                        citas_realizadas: data.filter(a =>
+                            ['completed', 'realizada', 'realizado'].includes(String(a.estado || '').toLowerCase())
+                        ).length
+                    };
+                }
+                return { total_citas: data.length };
+            }
+
+            if (/^quien es el paciente (mas frecuente|con mas citas)$/.test(normalized) ||
+                /^cual es el paciente (mas frecuente|con mas citas)$/.test(normalized)) {
+                const counts = new Map();
+                let sinIdentificar = 0;
+                data.forEach(a => {
+                    const paciente = a.referenciaPaciente || a.paciente;
+                    if (!paciente) {
+                        sinIdentificar++;
+                        return;
+                    }
+                    counts.set(paciente, (counts.get(paciente) || 0) + 1);
+                });
+                const max = [...counts.values()].reduce((highest, count) => Math.max(highest, count), 0);
+                return {
+                    pacientes_mas_frecuentes: [...counts]
+                        .filter(([, count]) => count === max)
+                        .map(([paciente, citas]) => ({ paciente, citas })),
+                    citas_sin_paciente_identificado: sinIdentificar
+                };
+            }
+
+            return null;
+        }
 
         window.toggleIAChat = () => {
             const chat = document.getElementById('ia-chat');
@@ -163,14 +205,21 @@
             const respDiv = document.getElementById('ia-response');
             const btn = document.getElementById('ia-btn');
             const question = input.value.trim();
-            if (!question || appointments.length === 0) return;
+            if (!question) return;
+            if (visibleAppointments.length === 0) {
+                respDiv.style.display = 'block';
+                respDiv.textContent = 'No hay citas visibles para consultar. Selecciona un periodo o realiza una búsqueda.';
+                return;
+            }
 
+            const version = resultsVersion;
             btn.disabled = true;
             respDiv.style.display = 'block';
-            respDiv.innerHTML = '<em>Analizando citas...</em>';
+            respDiv.textContent = 'Analizando citas...';
 
             try {
-                const filteredDataForIA = appointments.map(a => ({
+                const summary = summarizeQuestion(question, visibleAppointments);
+                const dataForIA = summary || visibleAppointments.map(a => ({
                     fecha: a.fecha,
                     paciente: a.referenciaPaciente || a.paciente,
                     clinica: a.clinica,
@@ -179,14 +228,30 @@
                     estado: a.estado
                 }));
 
-                const result = await callGroqAI([
-                    { role: 'system', content: 'Eres un asistente analista de citas de psicología. Responde de forma breve y clara en español basándote en los datos JSON proporcionados.' },
-                    { role: 'user', content: `Datos de citas actuales: ${JSON.stringify(filteredDataForIA)}\n\nPregunta: ${question}` }
-                ], { temperature: 0.1 });
-                respDiv.innerHTML = result.replace(/\n/g, '<br>');
+                const messages = [
+                    { role: 'system', content: 'Eres un asistente analista de citas de psicología. Responde de forma breve y clara en español basándote únicamente en los datos JSON proporcionados. Si faltan datos para responder con certeza, indícalo.' },
+                    { role: 'user', content: `Datos de las citas visibles${summary ? ' (resumen calculado)' : ''}: ${JSON.stringify(dataForIA)}\n\nPregunta: ${question}` }
+                ];
+                // Bytes UTF-8 como límite conservador, dejando margen para la respuesta y el formato del proveedor.
+                const requestSize = new TextEncoder().encode(JSON.stringify({
+                    model: window.APP_CONFIG?.aiModel || 'openai/gpt-oss-120b',
+                    messages,
+                    temperature: 0.1,
+                    max_tokens: 512
+                })).length;
+                if (requestSize > 6000) {
+                    respDiv.textContent = 'La consulta es demasiado grande para la IA. Acota los resultados con los filtros y vuelve a intentarlo.';
+                    return;
+                }
+
+                const result = await callGroqAI(messages, { temperature: 0.1, maxTokens: 512 });
+                if (version === resultsVersion) {
+                    respDiv.style.whiteSpace = 'pre-wrap';
+                    respDiv.textContent = result;
+                }
             } catch (err) {
                 console.error('Error en askIA (Con_citas):', err);
-                respDiv.innerHTML = "Error: " + err.message;
+                if (version === resultsVersion) respDiv.textContent = "Error: " + err.message;
             } finally { btn.disabled = false; }
         };
 
@@ -259,7 +324,7 @@
                 currentSortField = field;
                 currentSortOrder = 'asc';
             }
-            renderData(appointments);
+            renderData(visibleAppointments);
         };
 
         async function loadAppointments() {
@@ -273,6 +338,11 @@
         };
 
         function renderData(data) {
+            visibleAppointments = data;
+            resultsVersion++;
+            const response = document.getElementById('ia-response');
+            response.style.display = 'none';
+            response.textContent = '';
             const tbody = document.getElementById('resultados-citas');
             const resumen = document.getElementById('resumen-citas');
             tbody.innerHTML = '';

@@ -8,6 +8,7 @@
     const ITEMS = [
         { href: 'agenda.html', icon: '📅', label: 'Agenda', pages: ['agenda.html'] },
         { href: 'consultas.html', icon: '👤', label: 'Consultas', pages: ['consultas.html', 'con_pacientes.html', 'con_citas.html', 'facturas.html', 'expediente_paciente.html', 'lineavida.html', 'mapa_calor.html', 'sentiment_dashboard.html', 'copiloto.html', 'evaluacion.html', 'pautas.html', 'psilogia.html', 'documentos.html', 'tutores.html'] },
+        { href: 'estadisticas.html', icon: '📊', label: 'Estadísticas', pages: ['estadisticas.html'] },
         { href: 'configuracion.html', icon: '⚙️', label: 'Configuración/Datos', pages: ['configuracion.html', 'pacientes.html', 'sociedades.html', 'clinicas.html', 'centros.html', 'estados.html'] },
         { href: 'utilidades.html', icon: '🛠️', label: 'Utilidades', pages: ['utilidades.html'] },
         { href: 'herramientas.html', icon: '🚀', label: 'Herramientas', pages: ['herramientas.html'] },

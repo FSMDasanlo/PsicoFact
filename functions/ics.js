@@ -79,7 +79,7 @@ function construirIcs(citas, ahora = new Date()) {
         const resumen = lugar ? `${paciente} - ${lugar}` : paciente;
         lineas.push(
             'BEGIN:VEVENT',
-            `UID:${c.id}@psicofact`,
+            `UID:${c.id}@${c.esBloqueo ? 'supervision.psicofact' : 'psicofact'}`,
             `DTSTAMP:${stamp}`,
             `DTSTART;TZID=${TZ}:${fechaLocal(c.fecha, c.hora)}`,
             `DTEND;TZID=${TZ}:${fechaLocal(c.fecha, c.hora, duracion)}`,
