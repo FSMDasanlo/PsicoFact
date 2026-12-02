@@ -3,10 +3,76 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Estadísticas</title>
+    <title>Estadísticas | PsicoFact</title>
     <link rel="stylesheet" href="css/style.css">
     <link href="https://fonts.googleapis.com/css2?family=Segoe+UI:wght@400;600&display=swap" rel="stylesheet">
     <script src="js/menu.js"></script>
+    <style>
+        .stats-dashboard { max-width: 1440px; text-align: left; }
+        .stats-filter-panel { background: #f1faff; border-left: 5px solid var(--azul-primario); margin-bottom: 1.5rem; }
+        .stats-filters { display: grid; grid-template-columns: repeat(5, minmax(140px, 1fr)); gap: 12px; align-items: end; }
+        .stats-filters .form-group { margin: 0; min-width: 0; }
+        .stats-filters select, .stats-filters input { width: 100%; }
+        .stats-compare { display: flex; align-items: center; gap: 8px; margin-top: 14px; color: var(--azul-oscuro); }
+        .stats-compare input { width: 18px; height: 18px; }
+        .stats-period-note { color: #64748b; font-size: .85rem; margin-top: 8px; }
+        .stats-message { padding: 12px 16px; border-radius: 8px; margin: 0 0 1rem; background: #eef7ff; color: #245b7a; }
+        .stats-message.warning { background: #fff8e6; color: #75530b; border-left: 4px solid #e6a700; }
+        .stats-message.error { background: #fff0ef; color: #8a2c25; border-left: 4px solid #d64545; }
+        .stats-kpis { display: grid; grid-template-columns: repeat(5, minmax(150px, 1fr)); gap: 14px; margin-bottom: 2rem; }
+        .stats-kpi { background: #fff; padding: 18px; border-radius: 12px; box-shadow: 0 4px 10px rgba(32, 54, 72, .07); border-top: 4px solid var(--azul-primario); min-width: 0; }
+        .stats-kpi:nth-child(2) { border-top-color: var(--turquesa); }
+        .stats-kpi:nth-child(3) { border-top-color: #e67e22; }
+        .stats-kpi:nth-child(4) { border-top-color: #8e6bc7; }
+        .stats-kpi:nth-child(5) { border-top-color: #16a085; }
+        .stats-kpi-label { color: #617386; font-size: .85rem; font-weight: 600; }
+        .stats-kpi-value { color: var(--azul-oscuro); font-size: clamp(1.25rem, 2vw, 1.8rem); font-weight: 700; line-height: 1.25; margin: 7px 0; overflow-wrap: anywhere; }
+        .stats-kpi-detail { min-height: 2.7em; color: #718096; font-size: .78rem; line-height: 1.4; }
+        .stats-delta { font-weight: 700; }
+        .stats-delta.positive { color: #18845b; }
+        .stats-delta.negative { color: #bd4238; }
+        .stats-section { margin: 0 0 1.5rem; padding: 1.5rem; background: #f8fafc; border-radius: 14px; border: 1px solid #e4ebf1; }
+        .stats-section h3 { color: var(--azul-oscuro); margin: 0 0 .25rem; font-size: 1.25rem; }
+        .stats-section-description { color: #718096; font-size: .88rem; margin: 0 0 1rem; }
+        .stats-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+        .stats-chart-card { position: relative; min-width: 0; background: #fff; border-radius: 10px; padding: 16px; box-shadow: 0 2px 6px rgba(32, 54, 72, .05); }
+        .stats-chart-card h4 { color: var(--azul-oscuro); margin: 0 0 2px; padding-right: 32px; font-size: 1rem; }
+        .stats-chart-card p { color: #718096; font-size: .8rem; margin: 0 0 10px; }
+        .stats-chart-wrap { position: relative; height: 300px; }
+        .stats-chart-wrap canvas { max-width: 100%; }
+        .stats-chart-empty { height: 100%; display: grid; place-items: center; padding: 1rem; color: #8997a5; text-align: center; }
+        .stats-info-button { position: absolute; top: 12px; right: 12px; display: grid; place-items: center; width: 25px; height: 25px; padding: 0; border: 1px solid #8aa3b5; border-radius: 50%; background: #fff; color: #35627e; font: 700 .85rem/1 'Segoe UI', sans-serif; cursor: help; }
+        .stats-info-button:hover, .stats-info-button:focus-visible, .stats-info-button.open { background: #e8f5fb; border-color: var(--azul-primario); outline: none; }
+        .stats-info-tooltip { position: absolute; top: calc(100% + 7px); right: -4px; z-index: 20; width: min(280px, calc(100vw - 48px)); padding: 10px 12px; border-radius: 7px; background: var(--azul-oscuro); box-shadow: 0 4px 12px rgba(0,0,0,.2); color: #fff; font-size: .8rem; font-weight: 400; line-height: 1.45; text-align: left; visibility: hidden; opacity: 0; transition: opacity .15s ease; pointer-events: auto; }
+        .stats-info-button:hover .stats-info-tooltip, .stats-info-button:focus-visible:not(.dismissed) .stats-info-tooltip, .stats-info-button.open .stats-info-tooltip { visibility: visible; opacity: 1; }
+        .stats-mini-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; margin: 0 0 14px; }
+        .stats-mini { background: #fff; border-radius: 9px; padding: 13px 15px; border-left: 4px solid var(--turquesa); }
+        .stats-mini strong { display: block; color: var(--azul-oscuro); font-size: 1.1rem; }
+        .stats-mini span { color: #718096; font-size: .8rem; }
+        .stats-retention-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin: 0 0 14px; }
+        .stats-retention-card { position: relative; min-width: 0; padding: 13px 42px 13px 15px; border-left: 4px solid var(--azul-primario); border-radius: 9px; background: #fff; }
+        .stats-retention-card strong { display: block; color: var(--azul-oscuro); font-size: 1.2rem; }
+        .stats-retention-card span, .stats-retention-card small { display: block; color: #718096; font-size: .8rem; line-height: 1.4; }
+        .stats-retention-card small { margin-top: 4px; font-size: .72rem; }
+        .stats-retention-card .stats-info-button { top: 10px; right: 10px; }
+        .stats-footnote { color: #718096; font-size: .82rem; margin-top: 1rem; }
+        [hidden] { display: none !important; }
+        @media (max-width: 1100px) {
+            .stats-kpis { grid-template-columns: repeat(3, minmax(145px, 1fr)); }
+            .stats-filters { grid-template-columns: repeat(3, minmax(140px, 1fr)); }
+        }
+        @media (max-width: 700px) {
+            .stats-section { padding: 1rem; }
+            .stats-grid { grid-template-columns: 1fr; }
+            .stats-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+            .stats-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+            .stats-retention-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+            .stats-chart-wrap { height: 270px; }
+        }
+        @media (max-width: 420px) {
+            .stats-filters, .stats-kpis, .stats-retention-grid { grid-template-columns: 1fr; }
+        }
+    </style>
 </head>
 <body>
     <header class="navbar">
@@ -21,44 +87,855 @@
         </div>
     </header>
 
-    <main class="container">
+    <main class="container stats-dashboard">
         <div class="agenda-header" style="text-align: left;">
-            <h2>Estadísticas</h2>
+            <h2>Evolución de tu actividad e ingresos</h2>
         </div>
-        <section class="agenda-container">
-            <p>En desarrollo</p>
+
+        <section class="agenda-container stats-filter-panel" aria-label="Filtros de estadísticas">
+            <div class="stats-filters">
+                <div class="form-group">
+                    <label for="period-filter">Periodo</label>
+                    <select id="period-filter">
+                        <option value="current-month">Mes actual</option>
+                        <option value="previous-month">Mes anterior</option>
+                        <option value="last-3-months">Últimos 3 meses</option>
+                        <option value="last-6-months">Últimos 6 meses</option>
+                        <option value="current-year">Año actual</option>
+                        <option value="previous-year">Año anterior</option>
+                        <option value="custom">Personalizado</option>
+                    </select>
+                </div>
+                <div class="form-group custom-date" hidden>
+                    <label for="date-from">Desde</label>
+                    <input type="date" id="date-from">
+                </div>
+                <div class="form-group custom-date" hidden>
+                    <label for="date-to">Hasta</label>
+                    <input type="date" id="date-to">
+                </div>
+                <div class="form-group">
+                    <label for="clinic-filter">Clínica</label>
+                    <select id="clinic-filter"><option value="">Todas las clínicas</option></select>
+                </div>
+                <div class="form-group">
+                    <label for="center-filter">Centro</label>
+                    <select id="center-filter"><option value="">Todos los centros</option></select>
+                </div>
+                <div class="form-group">
+                    <label for="society-filter">Sociedad / aseguradora</label>
+                    <select id="society-filter"><option value="">Todas las sociedades</option></select>
+                </div>
+            </div>
+            <label class="stats-compare">
+                <input type="checkbox" id="compare-filter" checked>
+                Comparar con las mismas fechas del año anterior
+            </label>
+            <p class="stats-period-note" id="period-summary" aria-live="polite"></p>
         </section>
+
+        <div id="data-message" class="stats-message" role="status" hidden></div>
+        <div id="data-error" class="stats-message error" role="alert" hidden></div>
+
+        <section class="stats-kpis" aria-label="Indicadores principales">
+            <article class="stats-kpi">
+                <div class="stats-kpi-label">Facturación cobrable</div>
+                <div class="stats-kpi-value" id="kpi-revenue">—</div>
+                <div class="stats-kpi-detail" id="kpi-revenue-detail">Realizadas y no presentadas cobrables</div>
+            </article>
+            <article class="stats-kpi">
+                <div class="stats-kpi-label">Honorarios del facultativo</div>
+                <div class="stats-kpi-value" id="kpi-fees">—</div>
+                <div class="stats-kpi-detail" id="kpi-fees-detail"></div>
+            </article>
+            <article class="stats-kpi">
+                <div class="stats-kpi-label">Sesiones realizadas</div>
+                <div class="stats-kpi-value" id="kpi-sessions">—</div>
+                <div class="stats-kpi-detail" id="kpi-sessions-detail"></div>
+            </article>
+            <article class="stats-kpi">
+                <div class="stats-kpi-label">Pacientes atendidos</div>
+                <div class="stats-kpi-value" id="kpi-patients">—</div>
+                <div class="stats-kpi-detail" id="kpi-patients-detail"></div>
+            </article>
+            <article class="stats-kpi">
+                <div class="stats-kpi-label">Ingreso medio por sesión</div>
+                <div class="stats-kpi-value" id="kpi-average">—</div>
+                <div class="stats-kpi-detail" id="kpi-average-detail">Importe medio de sesiones realizadas</div>
+            </article>
+        </section>
+
+        <section class="stats-section" aria-labelledby="economy-title">
+            <h3 id="economy-title">A. Evolución económica</h3>
+            <p class="stats-section-description">Importes registrados en las citas; el margen es una estimación de facturación menos honorarios.</p>
+            <div class="stats-grid">
+                <article class="stats-chart-card" data-info="Compara por mes los importes cobrables, los honorarios del facultativo y el margen estimado (facturación menos honorarios). Las citas no presentadas se incluyen en los importes, pero no en las sesiones realizadas.">
+                    <h4>Facturación, honorarios y margen por mes</h4>
+                    <p>La facturación y los honorarios incluyen citas realizadas y no presentadas cobrables.</p>
+                    <div class="stats-chart-wrap"><canvas id="chart-economy" aria-label="Evolución mensual de facturación, honorarios y margen"></canvas></div>
+                </article>
+                <article class="stats-chart-card" data-info="Suma los importes cobrables de cada sociedad durante el periodo y muestra su peso sobre la facturación total. Las citas canceladas no se incluyen.">
+                    <h4>Facturación por sociedad</h4>
+                    <p>Importe cobrable y proporción sobre el total del periodo.</p>
+                    <div class="stats-chart-wrap"><canvas id="chart-society-revenue" aria-label="Facturación por sociedad"></canvas></div>
+                </article>
+                <article class="stats-chart-card" data-info="Distribuye la facturación cobrable entre clínicas según el dato registrado en cada cita. Las citas canceladas no se incluyen.">
+                    <h4>Facturación por clínica</h4>
+                    <p>Distribución de los importes cobrables por clínica.</p>
+                    <div class="stats-chart-wrap"><canvas id="chart-clinic-revenue" aria-label="Facturación por clínica"></canvas></div>
+                </article>
+                <article class="stats-chart-card" data-info="Distribuye la facturación cobrable entre centros según el dato registrado en cada cita. Las citas canceladas no se incluyen.">
+                    <h4>Facturación por centro</h4>
+                    <p>Distribución de los importes cobrables por centro.</p>
+                    <div class="stats-chart-wrap"><canvas id="chart-center-revenue" aria-label="Facturación por centro"></canvas></div>
+                </article>
+            </div>
+        </section>
+
+        <section class="stats-section" aria-labelledby="activity-title">
+            <h3 id="activity-title">B. Actividad asistencial</h3>
+            <p class="stats-section-description">Las sesiones asistenciales son exclusivamente las citas con estado «Realizada».</p>
+            <div class="stats-grid">
+                <article class="stats-chart-card" data-info="Muestra sesiones realizadas y pacientes distintos atendidos en cada mes. Una persona cuenta una sola vez por mes, aunque tenga varias sesiones.">
+                    <h4>Sesiones y pacientes activos por mes</h4>
+                    <p>Pacientes activos: personas distintas atendidas al menos una vez en ese mes.</p>
+                    <div class="stats-chart-wrap"><canvas id="chart-activity" aria-label="Sesiones realizadas y pacientes activos por mes"></canvas></div>
+                </article>
+                <article class="stats-chart-card" data-info="Agrupa pacientes nuevos en el mes de su primera sesión realizada de todo el historial disponible, y recurrentes cuando ya habían tenido una sesión antes. Solo se cuentan identidades reconocidas.">
+                    <h4>Pacientes nuevos y recurrentes</h4>
+                    <p>Nuevo significa primera sesión realizada de todo el historial disponible.</p>
+                    <div class="stats-chart-wrap"><canvas id="chart-new-returning" aria-label="Evolución de pacientes nuevos y recurrentes"></canvas></div>
+                </article>
+                <article class="stats-chart-card" data-info="Cuenta las sesiones realizadas por día de la semana según la fecha guardada en la cita.">
+                    <h4>Sesiones por día de la semana</h4>
+                    <p>Según la fecha registrada para cada sesión realizada.</p>
+                    <div class="stats-chart-wrap"><canvas id="chart-weekday" aria-label="Sesiones realizadas por día de la semana"></canvas></div>
+                </article>
+            </div>
+            <div class="stats-mini-grid" style="margin-top: 14px;">
+                <div class="stats-mini"><strong id="sessions-per-patient">—</strong><span>Sesiones realizadas por paciente atendido</span></div>
+            </div>
+        </section>
+
+        <section class="stats-section" aria-labelledby="productivity-title">
+            <h3 id="productivity-title">C. Productividad</h3>
+            <p class="stats-section-description">Medias por sesión efectivamente realizada, usando los importes guardados en la cita.</p>
+            <div class="stats-grid">
+                <article class="stats-chart-card" data-info="Compara el importe medio y el honorario medio por sesión realizada en cada mes. Las citas sin importe válido no forman parte de la media correspondiente.">
+                    <h4>Ingreso medio y honorario medio por mes</h4>
+                    <p>Media por sesión realizada con importe registrado.</p>
+                    <div class="stats-chart-wrap"><canvas id="chart-averages" aria-label="Ingreso y honorario medio mensual por sesión realizada"></canvas></div>
+                </article>
+                <article class="stats-chart-card" data-info="Cuenta las sesiones realizadas agrupadas por hora de inicio. No representa ocupación: no se dispone de horarios de disponibilidad fiables.">
+                    <h4>Actividad por hora de inicio</h4>
+                    <p>Distribución de sesiones realizadas según la hora de inicio guardada.</p>
+                    <div class="stats-chart-wrap"><canvas id="chart-hour" aria-label="Sesiones realizadas por hora de inicio"></canvas></div>
+                </article>
+            </div>
+            <p class="stats-footnote">No se calcula ocupación de agenda: la aplicación no guarda un horario laboral/disponibilidad estructurado suficiente para obtener un porcentaje fiable.</p>
+        </section>
+
+        <section class="stats-section" aria-labelledby="patients-title">
+            <h3 id="patients-title">D. Pacientes y sociedades</h3>
+            <p class="stats-section-description">No se muestran nombres ni referencias de pacientes en las gráficas.</p>
+            <div class="stats-retention-grid" aria-label="Indicadores de retención de pacientes">
+                <article class="stats-retention-card" data-info="Porcentaje de pacientes cuya primera sesión histórica tuvo lugar en el periodo y que volvieron a una sesión realizada dentro de los 30 días siguientes. Solo se incluyen pacientes con referencia fiable y cuyo seguimiento completo ya ha transcurrido.">
+                    <strong id="retention-30">—</strong>
+                    <span>Retorno dentro de 30 días</span>
+                    <small id="retention-30-sample">Sin datos suficientes</small>
+                </article>
+                <article class="stats-retention-card" data-info="Porcentaje de pacientes cuya primera sesión histórica tuvo lugar en el periodo y que volvieron a una sesión realizada dentro de los 60 días siguientes. Solo se incluyen pacientes con referencia fiable y cuyo seguimiento completo ya ha transcurrido.">
+                    <strong id="retention-60">—</strong>
+                    <span>Retorno dentro de 60 días</span>
+                    <small id="retention-60-sample">Sin datos suficientes</small>
+                </article>
+                <article class="stats-retention-card" data-info="Porcentaje de pacientes cuya primera sesión histórica tuvo lugar en el periodo y que volvieron a una sesión realizada dentro de los 90 días siguientes. Solo se incluyen pacientes con referencia fiable y cuyo seguimiento completo ya ha transcurrido.">
+                    <strong id="retention-90">—</strong>
+                    <span>Retorno dentro de 90 días</span>
+                    <small id="retention-90-sample">Sin datos suficientes</small>
+                </article>
+                <article class="stats-retention-card" data-info="Mediana de días entre sesiones realizadas consecutivas dentro del periodo y filtros seleccionados. Se cuentan fechas distintas por paciente y solo identidades con referencia fiable.">
+                    <strong id="retention-interval">—</strong>
+                    <span>Tiempo mediano entre sesiones</span>
+                    <small id="retention-interval-sample">Sin intervalos suficientes</small>
+                </article>
+            </div>
+            <p class="stats-footnote" id="retention-note" hidden></p>
+            <div class="stats-mini-grid">
+                <div class="stats-mini"><strong id="top-society-share">—</strong><span>Facturación concentrada en las 3 principales sociedades</span></div>
+                <div class="stats-mini"><strong id="new-patients-total">—</strong><span>Pacientes nuevos en el periodo</span></div>
+            </div>
+            <div class="stats-grid">
+                <article class="stats-chart-card" data-info="Cuenta personas distintas con al menos una sesión realizada en el periodo, agrupadas por sociedad. No incluye nombres de pacientes.">
+                    <h4>Pacientes atendidos por sociedad</h4>
+                    <p>Personas distintas con al menos una sesión realizada.</p>
+                    <div class="stats-chart-wrap"><canvas id="chart-society-patients" aria-label="Pacientes distintos atendidos por sociedad"></canvas></div>
+                </article>
+                <article class="stats-chart-card" data-info="Cuenta los pacientes cuya primera sesión realizada de todo el historial disponible ocurrió en cada mes. Solo se cuentan identidades reconocidas.">
+                    <h4>Evolución mensual de pacientes nuevos</h4>
+                    <p>Primera sesión realizada en el historial disponible.</p>
+                    <div class="stats-chart-wrap"><canvas id="chart-new-patients" aria-label="Evolución mensual de pacientes nuevos"></canvas></div>
+                </article>
+            </div>
+        </section>
+
+        <section class="stats-section" aria-labelledby="cancellations-title">
+            <h3 id="cancellations-title">E. Cancelaciones</h3>
+            <p class="stats-section-description">El porcentaje se calcula sobre todas las citas guardadas para el periodo y filtros seleccionados.</p>
+            <div class="stats-mini-grid">
+                <div class="stats-mini"><strong id="cancel-count">—</strong><span>Citas canceladas</span></div>
+                <div class="stats-mini"><strong id="cancel-rate">—</strong><span>Cancelaciones sobre citas previstas</span></div>
+            </div>
+            <div class="stats-grid">
+                <article class="stats-chart-card" data-info="Muestra el número de citas canceladas por mes y su porcentaje sobre todas las citas registradas en ese mes. Las cancelaciones no se cuentan como sesiones realizadas ni como ingresos.">
+                    <h4>Evolución mensual de cancelaciones</h4>
+                    <p>Número de citas canceladas y porcentaje mensual sobre las citas registradas.</p>
+                    <div class="stats-chart-wrap"><canvas id="chart-cancellations" aria-label="Evolución mensual del número y porcentaje de cancelaciones"></canvas></div>
+                </article>
+            </div>
+        </section>
+
+        <p class="stats-footnote">La facturación y los honorarios siguen el criterio de PsicoFact: se consideran cobrables las sesiones realizadas y las no presentadas; las canceladas no se incluyen en importes ni sesiones realizadas. La comparación usa las mismas fechas del año anterior.</p>
     </main>
 
-    <footer>
-        <p>&copy; 2026 PsicoFact - Gestión de Psicología</p>
-    </footer>
+    <footer><p>&copy; 2026 PsicoFact - Gestión de Psicología</p></footer>
 
     <script src="js/config.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
-        import { getFirestore, doc, getDoc } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+        import { getFirestore, collection, doc, getDoc, getDocs } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
         import { getAuth, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
+        import {
+            buildPatientRetention,
+            buildPeriodSummary,
+            createPatientReferenceIndex,
+            sameDatesPreviousYear
+        } from "./js/estadisticas-calculos.js";
 
         const app = initializeApp(window.APP_CONFIG.firebase);
         const db = getFirestore(app);
         const auth = getAuth(app);
+        let currentUid = null;
+        let appointments = [];
+        let patientReferenceIndex = new Map();
+        let statusNames = new Map();
+        const charts = new Map();
+        const currency = new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR' });
+        const integer = new Intl.NumberFormat('es-ES', { maximumFractionDigits: 0 });
+        const percent = new Intl.NumberFormat('es-ES', { style: 'percent', maximumFractionDigits: 1 });
+        const palette = ['#3498db', '#1abc9c', '#e67e22', '#8e6bc7', '#e74c3c', '#16a085', '#f1c40f', '#546e7a'];
 
-        onAuthStateChanged(auth, async (user) => {
-            if (!user) { window.location.href = 'index.html'; return; }
+        const byId = (id) => document.getElementById(id);
+        const userCollection = (name) => collection(db, 'usuarios', currentUid, name);
 
+        function localDateString(date = new Date()) {
+            const year = date.getFullYear();
+            const month = String(date.getMonth() + 1).padStart(2, '0');
+            const day = String(date.getDate()).padStart(2, '0');
+            return `${year}-${month}-${day}`;
+        }
+
+        function shiftMonth(dateString, amount) {
+            const [year, month] = dateString.split('-').map(Number);
+            const date = new Date(Date.UTC(year, month - 1 + amount, 1));
+            return `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, '0')}-01`;
+        }
+
+        function monthEnd(dateString) {
+            const [year, month] = dateString.split('-').map(Number);
+            const day = new Date(Date.UTC(year, month, 0)).getUTCDate();
+            return `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+        }
+
+        function dateLabel(dateString) {
+            const [year, month, day] = dateString.split('-');
+            return `${day}/${month}/${year}`;
+        }
+
+        function getSelectedRange() {
+            const today = localDateString();
+            const currentMonth = `${today.slice(0, 7)}-01`;
+            const option = byId('period-filter').value;
+            let start;
+            let end = today;
+
+            if (option === 'previous-month') {
+                start = shiftMonth(currentMonth, -1);
+                end = monthEnd(start);
+            } else if (option === 'last-3-months') {
+                start = shiftMonth(currentMonth, -2);
+            } else if (option === 'last-6-months') {
+                start = shiftMonth(currentMonth, -5);
+            } else if (option === 'current-year') {
+                start = `${today.slice(0, 4)}-01-01`;
+            } else if (option === 'previous-year') {
+                const year = Number(today.slice(0, 4)) - 1;
+                start = `${year}-01-01`;
+                end = `${year}-12-31`;
+            } else if (option === 'custom') {
+                start = byId('date-from').value;
+                end = byId('date-to').value;
+            } else {
+                start = currentMonth;
+            }
+
+            const previous = sameDatesPreviousYear({ start, end });
+            return { start, end, previousStart: previous.start, previousEnd: previous.end, valid: !!start && !!end && start <= end };
+        }
+
+        function formatMonth(monthKey) {
+            const [year, month] = monthKey.split('-').map(Number);
+            const label = new Intl.DateTimeFormat('es-ES', { month: 'short', year: 'numeric', timeZone: 'UTC' })
+                .format(new Date(Date.UTC(year, month - 1, 1)));
+            return label.charAt(0).toUpperCase() + label.slice(1);
+        }
+
+        function monthKeysBetween(start, end) {
+            const keys = [];
+            if (!start || !end || start > end) return keys;
+            let cursor = `${start.slice(0, 7)}-01`;
+            const last = end.slice(0, 7);
+            while (cursor.slice(0, 7) <= last) {
+                keys.push(cursor.slice(0, 7));
+                cursor = shiftMonth(cursor, 1);
+            }
+            return keys;
+        }
+
+        function selectedFilters() {
+            return {
+                clinic: byId('clinic-filter').value,
+                center: byId('center-filter').value,
+                society: byId('society-filter').value
+            };
+        }
+
+        function makeMonthlyData(model, range) {
+            const months = monthKeysBetween(range.start, range.end).map(key => ({
+                key,
+                label: formatMonth(key),
+                revenue: 0,
+                fees: 0,
+                margin: 0,
+                sessions: 0,
+                patients: new Set(),
+                newPatients: new Set(),
+                returningPatients: new Set(),
+                completedRevenue: 0,
+                completedRevenueCount: 0,
+                completedFees: 0,
+                completedFeesCount: 0,
+                cancelled: 0,
+                appointmentCount: 0
+            }));
+            const byMonth = new Map(months.map(month => [month.key, month]));
+            const weekdayCounts = [0, 0, 0, 0, 0, 0, 0];
+            const hourCounts = Array(24).fill(0);
+            const societyRevenue = new Map();
+            const clinicRevenue = new Map();
+            const centerRevenue = new Map();
+            const societyPatients = new Map();
+
+            for (const entry of model.entries) {
+                const month = byMonth.get(entry.date.slice(0, 7));
+                if (!month) continue;
+                const record = entry.appointment;
+                month.appointmentCount++;
+                if (entry.category === 'cancelled') month.cancelled++;
+
+                if (entry.category === 'completed') {
+                    month.sessions++;
+                    if (entry.patientKey) {
+                        month.patients.add(entry.patientKey);
+                        const firstDate = model.firstAttended.get(entry.patientKey);
+                        if (firstDate && firstDate.slice(0, 7) === month.key) month.newPatients.add(entry.patientKey);
+                        else if (firstDate && firstDate < `${month.key}-01`) month.returningPatients.add(entry.patientKey);
+
+                        const society = record.sociedad || 'Sin sociedad';
+                        if (!societyPatients.has(society)) societyPatients.set(society, new Set());
+                        societyPatients.get(society).add(entry.patientKey);
+                    }
+
+                    const date = new Date(`${entry.date}T00:00:00`);
+                    weekdayCounts[(date.getDay() + 6) % 7]++;
+                    const hourMatch = String(record.hora || '').match(/^([01]\d|2[0-3]):[0-5]\d/);
+                    if (hourMatch) hourCounts[Number(hourMatch[1])]++;
+
+                    const gross = entry.money.importe;
+                    const fee = entry.money.importe_facultativo;
+                    if (gross !== null) {
+                        month.completedRevenue += gross;
+                        month.completedRevenueCount++;
+                    }
+                    if (fee !== null) {
+                        month.completedFees += fee;
+                        month.completedFeesCount++;
+                    }
+                }
+
+                if (entry.category === 'completed' || entry.category === 'no-show') {
+                    const gross = entry.money.importe;
+                    const fee = entry.money.importe_facultativo;
+                    if (gross !== null) {
+                        month.revenue += gross;
+                        const society = record.sociedad || 'Sin sociedad';
+                        societyRevenue.set(society, (societyRevenue.get(society) || 0) + gross);
+                        const clinic = record.clinica || 'Sin clínica';
+                        clinicRevenue.set(clinic, (clinicRevenue.get(clinic) || 0) + gross);
+                        const center = record.centro || 'Sin centro';
+                        centerRevenue.set(center, (centerRevenue.get(center) || 0) + gross);
+                    }
+                    if (fee !== null) month.fees += fee;
+                    if (gross !== null && fee !== null) month.margin += gross - fee;
+                }
+            }
+
+            return { months, weekdayCounts, hourCounts, societyRevenue, clinicRevenue, centerRevenue, societyPatients };
+        }
+
+        function setKpi(id, value, previousValue, formatter, compare) {
+            byId(id).textContent = formatter(value);
+            const detail = byId(`${id}-detail`);
+            if (!compare) {
+                detail.textContent = 'Comparación interanual desactivada';
+                return;
+            }
+            detail.textContent = `Mismo periodo del año anterior: ${formatter(previousValue)} · `;
+            if (!Number.isFinite(previousValue) || previousValue === 0) {
+                detail.append(document.createTextNode('sin base comparable'));
+                return;
+            }
+            const change = (value - previousValue) / Math.abs(previousValue);
+            const delta = document.createElement('span');
+            delta.className = `stats-delta ${change >= 0 ? 'positive' : 'negative'}`;
+            delta.textContent = `${change >= 0 ? '+' : ''}${percent.format(change)}`;
+            detail.append(delta);
+        }
+
+        function renderKpis(current, previous, compare) {
+            setKpi('kpi-revenue', current.revenue, previous.revenue, value => currency.format(value), compare);
+            setKpi('kpi-fees', current.fees, previous.fees, value => currency.format(value), compare);
+            setKpi('kpi-sessions', current.completedCount, previous.completedCount, value => integer.format(value), compare);
+            setKpi('kpi-patients', current.patientCount, previous.patientCount, value => integer.format(value), compare);
+            setKpi('kpi-average', current.averageIncome, previous.averageIncome, value => currency.format(value), compare);
+            byId('sessions-per-patient').textContent = current.sessionsPerPatient.toLocaleString('es-ES', { maximumFractionDigits: 2 });
+            byId('new-patients-total').textContent = integer.format(current.newPatientCount);
+            byId('cancel-count').textContent = integer.format(current.cancelledCount);
+            byId('cancel-rate').textContent = percent.format(current.cancellationRate);
+        }
+
+        function renderPatientRetention(retention) {
+            for (const window of retention.windows) {
+                byId(`retention-${window.days}`).textContent = window.rate === null ? '—' : percent.format(window.rate);
+                byId(`retention-${window.days}-sample`).textContent = window.eligible
+                    ? `${integer.format(window.returning)} de ${integer.format(window.eligible)} pacientes con seguimiento completo`
+                    : 'Sin pacientes con seguimiento completo';
+            }
+            byId('retention-interval').textContent = retention.medianIntervalDays === null
+                ? '—'
+                : `${retention.medianIntervalDays.toLocaleString('es-ES', { maximumFractionDigits: 1 })} días`;
+            byId('retention-interval-sample').textContent = retention.intervalCount
+                ? `Mediana de ${integer.format(retention.intervalCount)} intervalos entre sesiones`
+                : 'Sin intervalos entre sesiones en este periodo';
+            const note = byId('retention-note');
+            note.textContent = retention.unreliableSessionCount
+                ? `${integer.format(retention.unreliableSessionCount)} sesión(es) no se han usado en retención porque no tienen una referencia de paciente fiable.`
+                : '';
+            note.hidden = !retention.unreliableSessionCount;
+        }
+
+        function initializeInfoTooltips() {
+            const buttons = [];
+            document.querySelectorAll('[data-info]').forEach((card, index) => {
+                const button = document.createElement('button');
+                const title = card.querySelector('h4')?.textContent || card.querySelector('span')?.textContent || 'esta estadística';
+                const tooltip = document.createElement('span');
+                button.type = 'button';
+                button.className = 'stats-info-button';
+                button.setAttribute('aria-label', `Información sobre ${title}`);
+                button.setAttribute('aria-expanded', 'false');
+                button.append(document.createTextNode('i'));
+                tooltip.className = 'stats-info-tooltip';
+                tooltip.id = `stats-info-tooltip-${index}`;
+                tooltip.setAttribute('role', 'tooltip');
+                tooltip.textContent = card.dataset.info;
+                button.setAttribute('aria-describedby', tooltip.id);
+                button.append(tooltip);
+                button.addEventListener('click', event => {
+                    event.stopPropagation();
+                    const shouldOpen = !button.classList.contains('open');
+                    buttons.forEach(item => {
+                        item.classList.remove('open');
+                        item.setAttribute('aria-expanded', 'false');
+                    });
+                    if (shouldOpen) {
+                        button.classList.remove('dismissed');
+                        button.classList.add('open');
+                        button.setAttribute('aria-expanded', 'true');
+                    }
+                });
+                card.append(button);
+                buttons.push(button);
+            });
+
+            document.addEventListener('click', event => {
+                if (event.target instanceof Element && event.target.closest('.stats-info-button')) return;
+                buttons.forEach(button => {
+                    button.classList.remove('open');
+                    button.setAttribute('aria-expanded', 'false');
+                });
+            });
+            document.addEventListener('keydown', event => {
+                if (event.key !== 'Escape') return;
+                buttons.forEach(button => {
+                    button.classList.remove('open');
+                    button.setAttribute('aria-expanded', 'false');
+                    if (button === document.activeElement) {
+                        button.classList.add('dismissed');
+                        button.blur();
+                    }
+                });
+            });
+        }
+
+        function moneyMapToSortedArrays(map) {
+            const rows = [...map.entries()].sort((a, b) => b[1] - a[1]);
+            return { labels: rows.map(row => row[0]), values: rows.map(row => row[1]) };
+        }
+
+        function chartOptions({ currencyAxis = false, horizontal = false, legend = true, stacked = false, rightPercentAxis = false } = {}) {
+            return {
+                responsive: true,
+                maintainAspectRatio: false,
+                indexAxis: horizontal ? 'y' : 'x',
+                interaction: { mode: 'index', intersect: false },
+                plugins: {
+                    legend: { display: legend, position: 'top' },
+                    tooltip: {
+                        callbacks: {
+                            label(context) {
+                                const value = context.parsed.y ?? context.parsed.x;
+                                if (context.dataset.yAxisID === 'percentage' || context.dataset.yAxisID === 'y1') return `${context.dataset.label}: ${percent.format(value / 100)}`;
+                                return `${context.dataset.label}: ${currencyAxis || context.dataset.currency ? currency.format(value) : integer.format(value)}`;
+                            }
+                        }
+                    }
+                },
+                scales: {
+                    x: {
+                        stacked,
+                        ticks: {
+                            maxRotation: 45,
+                            minRotation: 0,
+                            ...(horizontal ? { callback: value => currencyAxis ? currency.format(value) : integer.format(value) } : {})
+                        }
+                    },
+                    y: {
+                        stacked,
+                        beginAtZero: true,
+                        ticks: horizontal ? {} : { callback: value => currencyAxis ? currency.format(value) : integer.format(value) }
+                    },
+                    ...(rightPercentAxis ? {
+                        percentage: {
+                            position: 'right', beginAtZero: true, max: 100,
+                            grid: { drawOnChartArea: false },
+                            ticks: { callback: value => `${value}%` }
+                        }
+                    } : {})
+                }
+            };
+        }
+
+        function drawChart(id, config, hasData, emptyMessage = 'No hay datos para mostrar con estos filtros.') {
+            const canvas = byId(id);
+            const wrap = canvas.parentElement;
+            let empty = wrap.querySelector('.stats-chart-empty');
+            if (!empty) {
+                empty = document.createElement('div');
+                empty.className = 'stats-chart-empty';
+                empty.hidden = true;
+                wrap.appendChild(empty);
+            }
+            if (charts.has(id)) {
+                charts.get(id).destroy();
+                charts.delete(id);
+            }
+            if (!hasData) {
+                canvas.hidden = true;
+                empty.textContent = emptyMessage;
+                empty.hidden = false;
+                return;
+            }
+            canvas.hidden = false;
+            empty.hidden = true;
+            if (typeof window.Chart !== 'function') {
+                empty.textContent = 'No se pudo cargar la librería de gráficas.';
+                empty.hidden = false;
+                canvas.hidden = true;
+                return;
+            }
+            charts.set(id, new window.Chart(canvas, config));
+        }
+
+        function renderCharts(model, range) {
+            const aggregate = makeMonthlyData(model, range);
+            const months = aggregate.months;
+            const hasCompleted = model.completedCount > 0;
+            const hasBillable = model.billableCount > 0;
+            const labels = months.map(month => month.label);
+            const base = chartOptions({ currencyAxis: true });
+
+            drawChart('chart-economy', {
+                type: 'line',
+                data: { labels, datasets: [
+                    { label: 'Facturación', data: months.map(m => m.revenue), borderColor: palette[0], backgroundColor: '#3498db22', tension: .25 },
+                    { label: 'Honorarios', data: months.map(m => m.fees), borderColor: palette[1], backgroundColor: '#1abc9c22', tension: .25 },
+                    { label: 'Margen estimado', data: months.map(m => m.margin), borderColor: palette[2], backgroundColor: '#e67e2222', tension: .25 }
+                ] },
+                options: base
+            }, hasBillable);
+
+            const societyMoney = moneyMapToSortedArrays(aggregate.societyRevenue);
+            const revenueTotal = model.revenue;
+            const societyOptions = chartOptions({ currencyAxis: true, horizontal: true, legend: false });
+            societyOptions.plugins.tooltip.callbacks.label = context => {
+                const value = context.parsed.x;
+                const share = revenueTotal ? percent.format(value / revenueTotal) : percent.format(0);
+                return `Facturación: ${currency.format(value)} (${share})`;
+            };
+            drawChart('chart-society-revenue', {
+                type: 'bar',
+                data: { labels: societyMoney.labels, datasets: [{ label: 'Facturación', data: societyMoney.values, backgroundColor: palette[0] }] },
+                options: societyOptions
+            }, societyMoney.values.length > 0);
+
+            for (const [id, source] of [
+                ['chart-clinic-revenue', aggregate.clinicRevenue],
+                ['chart-center-revenue', aggregate.centerRevenue]
+            ]) {
+                const data = moneyMapToSortedArrays(source);
+                drawChart(id, {
+                    type: 'bar',
+                    data: { labels: data.labels, datasets: [{ label: 'Facturación', data: data.values, backgroundColor: palette[1] }] },
+                    options: chartOptions({ currencyAxis: true, horizontal: true, legend: false })
+                }, data.values.length > 0);
+            }
+
+            const activePatients = months.map(m => m.patients.size);
+            drawChart('chart-activity', {
+                type: 'bar',
+                data: { labels, datasets: [
+                    { label: 'Sesiones realizadas', data: months.map(m => m.sessions), backgroundColor: palette[0] },
+                    { label: 'Pacientes activos', data: activePatients, type: 'line', borderColor: palette[1], backgroundColor: palette[1], tension: .25 }
+                ] },
+                options: chartOptions()
+            }, hasCompleted);
+
+            drawChart('chart-new-returning', {
+                type: 'bar',
+                data: { labels, datasets: [
+                    { label: 'Nuevos', data: months.map(m => m.newPatients.size), backgroundColor: palette[0] },
+                    { label: 'Recurrentes', data: months.map(m => m.returningPatients.size), backgroundColor: palette[1] }
+                ] },
+                options: chartOptions({ stacked: true })
+            }, hasCompleted);
+
+            const weekdays = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'];
+            drawChart('chart-weekday', {
+                type: 'bar',
+                data: { labels: weekdays, datasets: [{ label: 'Sesiones realizadas', data: aggregate.weekdayCounts, backgroundColor: palette[2] }] },
+                options: chartOptions({ legend: false })
+            }, hasCompleted);
+
+            drawChart('chart-averages', {
+                type: 'line',
+                data: { labels, datasets: [
+                    { label: 'Ingreso medio', data: months.map(m => m.completedRevenueCount ? m.completedRevenue / m.completedRevenueCount : null), borderColor: palette[0], tension: .25 },
+                    { label: 'Honorario medio', data: months.map(m => m.completedFeesCount ? m.completedFees / m.completedFeesCount : null), borderColor: palette[1], tension: .25 }
+                ] },
+                options: chartOptions({ currencyAxis: true })
+            }, hasCompleted);
+
+            drawChart('chart-hour', {
+                type: 'bar',
+                data: { labels: aggregate.hourCounts.map((_, hour) => `${String(hour).padStart(2, '0')}:00`), datasets: [{ label: 'Sesiones realizadas', data: aggregate.hourCounts, backgroundColor: palette[3] }] },
+                options: chartOptions({ legend: false })
+            }, aggregate.hourCounts.some(value => value > 0), 'No hay sesiones realizadas con hora de inicio válida.');
+
+            const patientsBySociety = [...aggregate.societyPatients.entries()]
+                .map(([name, patients]) => [name, patients.size])
+                .sort((a, b) => b[1] - a[1]);
+            drawChart('chart-society-patients', {
+                type: 'bar',
+                data: { labels: patientsBySociety.map(row => row[0]), datasets: [{ label: 'Pacientes atendidos', data: patientsBySociety.map(row => row[1]), backgroundColor: palette[4] }] },
+                options: chartOptions({ horizontal: true, legend: false })
+            }, patientsBySociety.length > 0);
+
+            drawChart('chart-new-patients', {
+                type: 'bar',
+                data: { labels, datasets: [{ label: 'Pacientes nuevos', data: months.map(m => m.newPatients.size), backgroundColor: palette[2] }] },
+                options: chartOptions({ legend: false })
+            }, hasCompleted);
+
+            const topThreeRevenue = [...aggregate.societyRevenue.values()].sort((a, b) => b - a).slice(0, 3).reduce((sum, value) => sum + value, 0);
+            byId('top-society-share').textContent = revenueTotal > 0 ? percent.format(topThreeRevenue / revenueTotal) : '—';
+
+            const cancelLabels = months.map(m => m.label);
+            const monthlyCancelRates = months.map(m => m.appointmentCount ? (m.cancelled / m.appointmentCount) * 100 : 0);
+            const cancellationOptions = chartOptions({ rightPercentAxis: true });
+            cancellationOptions.scales.y.ticks.callback = value => integer.format(value);
+            cancellationOptions.scales.y1 = cancellationOptions.scales.percentage;
+            delete cancellationOptions.scales.percentage;
+            drawChart('chart-cancellations', {
+                type: 'bar',
+                data: { labels: cancelLabels, datasets: [
+                    { label: 'Citas canceladas', data: months.map(m => m.cancelled), backgroundColor: palette[4], yAxisID: 'y' },
+                    { label: 'Porcentaje cancelado', data: monthlyCancelRates, type: 'line', borderColor: palette[2], backgroundColor: palette[2], yAxisID: 'y1', tension: .2 }
+                ] },
+                options: cancellationOptions
+            }, model.entries.length > 0);
+        }
+
+        function renderMessages(current, range) {
+            const message = byId('data-message');
+            const problems = [];
+            if (current.unknownStatusCount) {
+                const names = [...current.unknownStatuses].map(([key, count]) => `${statusNames.get(key) || key || 'vacío'} (${count})`);
+                problems.push(`${current.unknownStatusCount} cita(s) tienen estados no reconocidos y no se clasifican como realizadas, cobrables o canceladas: ${names.join(', ')}.`);
+            }
+            if (current.missingAmountCount) problems.push(`${current.missingAmountCount} cita(s) cobrables no tienen importe total o importe del facultativo válido; los importes pueden quedar incompletos.`);
+            if (current.missingIdentityCount) problems.push(`${current.missingIdentityCount} sesión(es) realizada(s) no tienen identificador de paciente suficiente y no entran en los recuentos de pacientes.`);
+            if (current.missingReferenceCount) problems.push(`${current.missingReferenceCount} sesión(es) no guardan referencia del paciente; se usa la referencia de la ficha si coincide de forma única o, en su defecto, el nombre normalizado para agrupar sin mostrarlo.`);
+            if (appointments.filter(item => !item.fecha || !/^\d{4}-\d{2}-\d{2}$/.test(String(item.fecha))).length) {
+                problems.push('Hay citas sin fecha válida que no pueden asignarse a un periodo.');
+            }
+            message.textContent = problems.join(' ');
+            message.hidden = problems.length === 0;
+            message.classList.toggle('warning', problems.length > 0);
+            message.classList.remove('error');
+            byId('period-summary').textContent = range.valid
+                ? `Periodo: ${dateLabel(range.start)} – ${dateLabel(range.end)}${byId('compare-filter').checked ? ` · comparación: ${dateLabel(range.previousStart)} – ${dateLabel(range.previousEnd)}` : ''}`
+                : 'Selecciona un intervalo de fechas válido para ver las estadísticas.';
+        }
+
+        function renderDashboard() {
+            const range = getSelectedRange();
+            const filters = selectedFilters();
+            const compare = byId('compare-filter').checked;
+            byId('data-error').hidden = true;
+            if (!range.valid) {
+                const zero = buildPeriodSummary([], { start: '', end: '' }, filters, patientReferenceIndex);
+                renderKpis(zero, zero, false);
+                renderPatientRetention({
+                    windows: [30, 60, 90].map(days => ({ days, eligible: 0, returning: 0, rate: null })),
+                    medianIntervalDays: null,
+                    intervalCount: 0,
+                    unreliableSessionCount: 0
+                });
+                byId('data-message').textContent = 'El intervalo personalizado no es válido. Comprueba las fechas.';
+                byId('data-message').hidden = false;
+                byId('data-message').classList.add('warning');
+                for (const id of ['chart-economy', 'chart-society-revenue', 'chart-clinic-revenue', 'chart-center-revenue', 'chart-activity', 'chart-new-returning', 'chart-weekday', 'chart-averages', 'chart-hour', 'chart-society-patients', 'chart-new-patients', 'chart-cancellations']) {
+                    drawChart(id, {}, false);
+                }
+                return;
+            }
+
+            const current = buildPeriodSummary(appointments, { start: range.start, end: range.end }, filters, patientReferenceIndex);
+            const previous = buildPeriodSummary(appointments, { start: range.previousStart, end: range.previousEnd }, filters, patientReferenceIndex);
+            renderKpis(current, previous, compare);
+            renderPatientRetention(buildPatientRetention(
+                appointments,
+                { start: range.start, end: range.end },
+                filters,
+                patientReferenceIndex,
+                localDateString()
+            ));
+            renderMessages(current, range);
+            renderCharts(current, range);
+        }
+
+        function addFilterOptions(id, firstLabel, values) {
+            const select = byId(id);
+            const selectedValue = select.value;
+            select.replaceChildren(new Option(firstLabel, ''));
+            [...new Set(values.filter(Boolean).map(value => String(value).trim()).filter(Boolean))]
+                .sort((a, b) => a.localeCompare(b, 'es', { sensitivity: 'base' }))
+                .forEach(value => select.add(new Option(value, value)));
+            if ([...select.options].some(option => option.value === selectedValue)) select.value = selectedValue;
+        }
+
+        function populateFilters(clinics, centers, societies) {
+            addFilterOptions('clinic-filter', 'Todas las clínicas', [
+                ...clinics.map(item => item.nombre),
+                ...appointments.map(item => item.clinica)
+            ]);
+            addFilterOptions('center-filter', 'Todos los centros', [
+                ...centers.map(item => item.nombre),
+                ...appointments.map(item => item.centro)
+            ]);
+            addFilterOptions('society-filter', 'Todas las sociedades', [
+                ...societies.map(item => item.nombre),
+                ...appointments.map(item => item.sociedad)
+            ]);
+        }
+
+        function setCustomDateDefaults() {
+            const today = localDateString();
+            byId('date-from').value = `${today.slice(0, 7)}-01`;
+            byId('date-to').value = today;
+        }
+
+        async function loadUserData(user) {
+            currentUid = user.uid;
+            const userName = byId('user-name');
             try {
-                const snap = await getDoc(doc(db, 'usuarios', user.uid, 'facultativo', 'perfil'));
-                const data = snap.exists() ? snap.data() : {};
-                document.getElementById('user-name').textContent =
-                    [data.nombre, data.apellidos].filter(Boolean).join(' ') || user.email;
+                const profile = await getDoc(doc(db, 'usuarios', user.uid, 'facultativo', 'perfil'));
+                const data = profile.exists() ? profile.data() : {};
+                userName.textContent = [data.nombre, data.apellidos].filter(Boolean).join(' ') || user.email || '';
             } catch (error) {
-                console.error('Error cargando perfil:', error);
-                document.getElementById('user-name').textContent = user.email;
+                console.error('Error cargando el perfil del facultativo:', error);
+                userName.textContent = user.email || '';
+            }
+
+            const names = ['citas', 'pacientes', 'clinicas', 'centros', 'sociedades', 'estados_cita'];
+            const snapshots = await Promise.all(names.map(name => getDocs(userCollection(name))));
+            const dataByName = new Map(names.map((name, index) => [name, snapshots[index].docs.map(snapshot => snapshot.data())]));
+            appointments = dataByName.get('citas');
+            patientReferenceIndex = createPatientReferenceIndex(dataByName.get('pacientes'));
+            statusNames = new Map(dataByName.get('estados_cita').map(item => [item.clave, item.nombre]));
+            populateFilters(dataByName.get('clinicas'), dataByName.get('centros'), dataByName.get('sociedades'));
+            renderDashboard();
+        }
+
+        byId('period-filter').addEventListener('change', () => {
+            document.querySelectorAll('.custom-date').forEach(element => {
+                element.hidden = byId('period-filter').value !== 'custom';
+            });
+            renderDashboard();
+        });
+        ['date-from', 'date-to', 'clinic-filter', 'center-filter', 'society-filter', 'compare-filter'].forEach(id => {
+            byId(id).addEventListener('change', renderDashboard);
+        });
+        byId('logout-btn').addEventListener('click', () => signOut(auth));
+
+        initializeInfoTooltips();
+        setCustomDateDefaults();
+        onAuthStateChanged(auth, async user => {
+            if (!user) {
+                window.location.href = 'index.html';
+                return;
+            }
+            try {
+                await loadUserData(user);
+            } catch (error) {
+                console.error('Error cargando las estadísticas del usuario:', error);
+                byId('data-error').textContent = 'No se pudieron cargar tus datos de estadísticas. Comprueba tu conexión e inténtalo de nuevo.';
+                byId('data-error').hidden = false;
+                byId('data-message').hidden = true;
             }
         });
-
-        document.getElementById('logout-btn').addEventListener('click', () => signOut(auth));
     </script>
 </body>
 </html>
