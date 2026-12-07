@@ -15,6 +15,7 @@
         .stats-filters select, .stats-filters input { width: 100%; }
         .stats-compare { display: flex; align-items: center; gap: 8px; margin-top: 14px; color: var(--azul-oscuro); }
         .stats-compare input { width: 18px; height: 18px; }
+        .stats-comparison-filters { grid-template-columns: repeat(3, minmax(0, 1fr)); margin-top: 10px; }
         .stats-period-note { color: #64748b; font-size: .85rem; margin-top: 8px; }
         .stats-message { padding: 12px 16px; border-radius: 8px; margin: 0 0 1rem; background: #eef7ff; color: #245b7a; }
         .stats-message.warning { background: #fff8e6; color: #75530b; border-left: 4px solid #e6a700; }
@@ -129,8 +130,26 @@
             </div>
             <label class="stats-compare">
                 <input type="checkbox" id="compare-filter" checked>
-                Comparar con las mismas fechas del año anterior
+                Comparar con otro periodo
             </label>
+            <div class="stats-filters stats-comparison-filters" id="comparison-settings">
+                <div class="form-group">
+                    <label for="comparison-period">Periodo de comparación</label>
+                    <select id="comparison-period">
+                        <option value="previous-year">Mismas fechas del año anterior</option>
+                        <option value="previous-month">Mes natural anterior al inicio del periodo</option>
+                        <option value="custom">Periodo personalizado</option>
+                    </select>
+                </div>
+                <div class="form-group comparison-custom-date" hidden>
+                    <label for="comparison-from">Comparar desde</label>
+                    <input type="date" id="comparison-from">
+                </div>
+                <div class="form-group comparison-custom-date" hidden>
+                    <label for="comparison-to">Comparar hasta</label>
+                    <input type="date" id="comparison-to">
+                </div>
+            </div>
             <p class="stats-period-note" id="period-summary" aria-live="polite"></p>
         </section>
 
@@ -139,13 +158,14 @@
 
         <section class="stats-kpis" aria-label="Indicadores principales">
             <article class="stats-kpi">
-                <div class="stats-kpi-label">Facturación cobrable</div>
+                <div class="stats-kpi-label">Facturación total cobrable</div>
                 <div class="stats-kpi-value" id="kpi-revenue">—</div>
                 <div class="stats-kpi-detail" id="kpi-revenue-detail">Realizadas y no presentadas cobrables</div>
             </article>
             <article class="stats-kpi">
-                <div class="stats-kpi-label">Honorarios del facultativo</div>
+                <div class="stats-kpi-label">Honorarios del facultativo (tu ingreso)</div>
                 <div class="stats-kpi-value" id="kpi-fees">—</div>
+                <div class="stats-kpi-label" id="kpi-fee-share">Honorarios sobre facturación: —</div>
                 <div class="stats-kpi-detail" id="kpi-fees-detail"></div>
             </article>
             <article class="stats-kpi">
@@ -159,7 +179,7 @@
                 <div class="stats-kpi-detail" id="kpi-patients-detail"></div>
             </article>
             <article class="stats-kpi">
-                <div class="stats-kpi-label">Ingreso medio por sesión</div>
+                <div class="stats-kpi-label">Facturación media por sesión</div>
                 <div class="stats-kpi-value" id="kpi-average">—</div>
                 <div class="stats-kpi-detail" id="kpi-average-detail">Importe medio de sesiones realizadas</div>
             </article>
@@ -167,27 +187,27 @@
 
         <section class="stats-section" aria-labelledby="economy-title">
             <h3 id="economy-title">A. Evolución económica</h3>
-            <p class="stats-section-description">Importes registrados en las citas; el margen es una estimación de facturación menos honorarios.</p>
+            <p class="stats-section-description">La facturación total es el importe cobrable de las citas; los honorarios son la parte que corresponde al facultativo. El porcentaje de honorarios indica qué parte de la facturación le corresponde, no el beneficio neto tras gastos e impuestos.</p>
             <div class="stats-grid">
-                <article class="stats-chart-card" data-info="Compara por mes los importes cobrables, los honorarios del facultativo y el margen estimado (facturación menos honorarios). Las citas no presentadas se incluyen en los importes, pero no en las sesiones realizadas.">
-                    <h4>Facturación, honorarios y margen por mes</h4>
-                    <p>La facturación y los honorarios incluyen citas realizadas y no presentadas cobrables.</p>
-                    <div class="stats-chart-wrap"><canvas id="chart-economy" aria-label="Evolución mensual de facturación, honorarios y margen"></canvas></div>
+                <article class="stats-chart-card" data-info="Compara por mes la facturación total y los honorarios que corresponden al facultativo. Al pasar sobre un mes se muestra el porcentaje de honorarios sobre la facturación. Incluye citas realizadas y no presentadas cobrables.">
+                    <h4>Facturación total y honorarios por mes</h4>
+                    <p>Azul: facturación total. Verde: honorarios del facultativo.</p>
+                    <div class="stats-chart-wrap"><canvas id="chart-economy" aria-label="Evolución mensual de facturación total y honorarios del facultativo"></canvas></div>
                 </article>
-                <article class="stats-chart-card" data-info="Suma los importes cobrables de cada sociedad durante el periodo y muestra su peso sobre la facturación total. Las citas canceladas no se incluyen.">
-                    <h4>Facturación por sociedad</h4>
-                    <p>Importe cobrable y proporción sobre el total del periodo.</p>
-                    <div class="stats-chart-wrap"><canvas id="chart-society-revenue" aria-label="Facturación por sociedad"></canvas></div>
+                <article class="stats-chart-card" data-info="Compara la facturación total y los honorarios del facultativo por sociedad. Al pasar sobre las barras se muestra el porcentaje de honorarios y el peso de la sociedad sobre la facturación total. Las citas canceladas no se incluyen.">
+                    <h4>Facturación y honorarios por sociedad</h4>
+                    <p>Azul: facturación total. Verde: honorarios del facultativo.</p>
+                    <div class="stats-chart-wrap"><canvas id="chart-society-revenue" aria-label="Facturación total y honorarios del facultativo por sociedad"></canvas></div>
                 </article>
-                <article class="stats-chart-card" data-info="Distribuye la facturación cobrable entre clínicas según el dato registrado en cada cita. Las citas canceladas no se incluyen.">
-                    <h4>Facturación por clínica</h4>
-                    <p>Distribución de los importes cobrables por clínica.</p>
-                    <div class="stats-chart-wrap"><canvas id="chart-clinic-revenue" aria-label="Facturación por clínica"></canvas></div>
+                <article class="stats-chart-card" data-info="Compara la facturación total y los honorarios del facultativo por clínica. Al pasar sobre las barras se muestra el porcentaje de honorarios sobre la facturación. Las citas canceladas no se incluyen.">
+                    <h4>Facturación y honorarios por clínica</h4>
+                    <p>Azul: facturación total. Verde: honorarios del facultativo.</p>
+                    <div class="stats-chart-wrap"><canvas id="chart-clinic-revenue" aria-label="Facturación total y honorarios del facultativo por clínica"></canvas></div>
                 </article>
-                <article class="stats-chart-card" data-info="Distribuye la facturación cobrable entre centros según el dato registrado en cada cita. Las citas canceladas no se incluyen.">
-                    <h4>Facturación por centro</h4>
-                    <p>Distribución de los importes cobrables por centro.</p>
-                    <div class="stats-chart-wrap"><canvas id="chart-center-revenue" aria-label="Facturación por centro"></canvas></div>
+                <article class="stats-chart-card" data-info="Compara la facturación total y los honorarios del facultativo por centro. Al pasar sobre las barras se muestra el porcentaje de honorarios sobre la facturación. Las citas canceladas no se incluyen.">
+                    <h4>Facturación y honorarios por centro</h4>
+                    <p>Azul: facturación total. Verde: honorarios del facultativo.</p>
+                    <div class="stats-chart-wrap"><canvas id="chart-center-revenue" aria-label="Facturación total y honorarios del facultativo por centro"></canvas></div>
                 </article>
             </div>
         </section>
@@ -221,10 +241,10 @@
             <h3 id="productivity-title">C. Productividad</h3>
             <p class="stats-section-description">Medias por sesión efectivamente realizada, usando los importes guardados en la cita.</p>
             <div class="stats-grid">
-                <article class="stats-chart-card" data-info="Compara el importe medio y el honorario medio por sesión realizada en cada mes. Las citas sin importe válido no forman parte de la media correspondiente.">
-                    <h4>Ingreso medio y honorario medio por mes</h4>
-                    <p>Media por sesión realizada con importe registrado.</p>
-                    <div class="stats-chart-wrap"><canvas id="chart-averages" aria-label="Ingreso y honorario medio mensual por sesión realizada"></canvas></div>
+                <article class="stats-chart-card" data-info="Compara la facturación media y los honorarios medios del facultativo por sesión realizada en cada mes. Las citas sin importe válido no forman parte de la media correspondiente.">
+                    <h4>Facturación y honorarios medios por sesión</h4>
+                    <p>Azul: facturación media. Verde: honorarios medios del facultativo.</p>
+                    <div class="stats-chart-wrap"><canvas id="chart-averages" aria-label="Facturación y honorarios medios mensuales por sesión realizada"></canvas></div>
                 </article>
                 <article class="stats-chart-card" data-info="Cuenta las sesiones realizadas agrupadas por hora de inicio. No representa ocupación: no se dispone de horarios de disponibilidad fiables.">
                     <h4>Actividad por hora de inicio</h4>
@@ -295,7 +315,7 @@
             </div>
         </section>
 
-        <p class="stats-footnote">La facturación y los honorarios siguen el criterio de PsicoFact: se consideran cobrables las sesiones realizadas y las no presentadas; las canceladas no se incluyen en importes ni sesiones realizadas. La comparación usa las mismas fechas del año anterior.</p>
+        <p class="stats-footnote">La facturación y los honorarios siguen el criterio de PsicoFact: se consideran cobrables las sesiones realizadas y las no presentadas; las canceladas no se incluyen en importes ni sesiones realizadas. El porcentaje de honorarios no se calcula si faltan importes o la facturación no es positiva. La comparación afecta a los indicadores principales; las gráficas muestran el periodo consultado. El mes anterior es el mes natural completo anterior al inicio del periodo consultado.</p>
     </main>
 
     <footer><p>&copy; 2026 PsicoFact - Gestión de Psicología</p></footer>
@@ -310,7 +330,8 @@
             buildPatientRetention,
             buildPeriodSummary,
             createPatientReferenceIndex,
-            sameDatesPreviousYear
+            sameDatesPreviousYear,
+            validDateRange
         } from "./js/estadisticas-calculos.js";
 
         const app = initializeApp(window.APP_CONFIG.firebase);
@@ -320,6 +341,7 @@
         let appointments = [];
         let patientReferenceIndex = new Map();
         let statusNames = new Map();
+        let customComparisonInitialized = false;
         const charts = new Map();
         const currency = new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR' });
         const integer = new Intl.NumberFormat('es-ES', { maximumFractionDigits: 0 });
@@ -380,8 +402,22 @@
                 start = currentMonth;
             }
 
-            const previous = sameDatesPreviousYear({ start, end });
-            return { start, end, previousStart: previous.start, previousEnd: previous.end, valid: !!start && !!end && start <= end };
+            const valid = validDateRange({ start, end });
+            let previous = { start: '', end: '', valid: false };
+            if (valid) {
+                const comparison = byId('comparison-period').value;
+                if (comparison === 'previous-month') {
+                    const previousStart = shiftMonth(start, -1);
+                    previous = { start: previousStart, end: monthEnd(previousStart), valid: true };
+                } else if (comparison === 'custom') {
+                    const previousStart = byId('comparison-from').value;
+                    const previousEnd = byId('comparison-to').value;
+                    previous = { start: previousStart, end: previousEnd, valid: validDateRange({ start: previousStart, end: previousEnd }) };
+                } else {
+                    previous = sameDatesPreviousYear({ start, end });
+                }
+            }
+            return { start, end, previousStart: previous.start, previousEnd: previous.end, valid, comparisonValid: previous.valid };
         }
 
         function formatMonth(monthKey) {
@@ -417,7 +453,10 @@
                 label: formatMonth(key),
                 revenue: 0,
                 fees: 0,
-                margin: 0,
+                revenueCount: 0,
+                feesCount: 0,
+                billableCount: 0,
+                missingAmountCount: 0,
                 sessions: 0,
                 patients: new Set(),
                 newPatients: new Set(),
@@ -435,6 +474,12 @@
             const societyRevenue = new Map();
             const clinicRevenue = new Map();
             const centerRevenue = new Map();
+            const societyFees = new Map();
+            const clinicFees = new Map();
+            const centerFees = new Map();
+            const societyIncomplete = new Set();
+            const clinicIncomplete = new Set();
+            const centerIncomplete = new Set();
             const societyPatients = new Map();
 
             for (const entry of model.entries) {
@@ -477,31 +522,50 @@
                 if (entry.category === 'completed' || entry.category === 'no-show') {
                     const gross = entry.money.importe;
                     const fee = entry.money.importe_facultativo;
+                    const society = record.sociedad || 'Sin sociedad';
+                    const clinic = record.clinica || 'Sin clínica';
+                    const center = record.centro || 'Sin centro';
+                    month.billableCount++;
+                    if (gross === null || fee === null) month.missingAmountCount++;
                     if (gross !== null) {
                         month.revenue += gross;
-                        const society = record.sociedad || 'Sin sociedad';
+                        month.revenueCount++;
                         societyRevenue.set(society, (societyRevenue.get(society) || 0) + gross);
-                        const clinic = record.clinica || 'Sin clínica';
                         clinicRevenue.set(clinic, (clinicRevenue.get(clinic) || 0) + gross);
-                        const center = record.centro || 'Sin centro';
                         centerRevenue.set(center, (centerRevenue.get(center) || 0) + gross);
                     }
-                    if (fee !== null) month.fees += fee;
-                    if (gross !== null && fee !== null) month.margin += gross - fee;
+                    if (fee !== null) {
+                        month.fees += fee;
+                        month.feesCount++;
+                        societyFees.set(society, (societyFees.get(society) || 0) + fee);
+                        clinicFees.set(clinic, (clinicFees.get(clinic) || 0) + fee);
+                        centerFees.set(center, (centerFees.get(center) || 0) + fee);
+                    }
+                    if (gross === null || fee === null) {
+                        societyIncomplete.add(society);
+                        clinicIncomplete.add(clinic);
+                        centerIncomplete.add(center);
+                    }
                 }
             }
 
-            return { months, weekdayCounts, hourCounts, societyRevenue, clinicRevenue, centerRevenue, societyPatients };
+            return { months, weekdayCounts, hourCounts, societyRevenue, clinicRevenue, centerRevenue, societyFees, clinicFees, centerFees, societyIncomplete, clinicIncomplete, centerIncomplete, societyPatients };
         }
 
-        function setKpi(id, value, previousValue, formatter, compare) {
+        function feeShareText(revenue, fees, incomplete) {
+            if (incomplete) return 'Honorarios sobre facturación: No disponible (faltan importes)';
+            if (revenue === null || fees === null || revenue <= 0) return 'Honorarios sobre facturación: No disponible';
+            return `Honorarios sobre facturación: ${percent.format(fees / revenue)}`;
+        }
+
+        function setKpi(id, value, previousValue, formatter, compare, comparisonError = false) {
             byId(id).textContent = formatter(value);
             const detail = byId(`${id}-detail`);
             if (!compare) {
-                detail.textContent = 'Comparación interanual desactivada';
+                detail.textContent = comparisonError ? 'Comparación no disponible: revisa las fechas.' : 'Comparación desactivada';
                 return;
             }
-            detail.textContent = `Mismo periodo del año anterior: ${formatter(previousValue)} · `;
+            detail.textContent = `Periodo de comparación: ${formatter(previousValue)} · `;
             if (!Number.isFinite(previousValue) || previousValue === 0) {
                 detail.append(document.createTextNode('sin base comparable'));
                 return;
@@ -513,12 +577,13 @@
             detail.append(delta);
         }
 
-        function renderKpis(current, previous, compare) {
-            setKpi('kpi-revenue', current.revenue, previous.revenue, value => currency.format(value), compare);
-            setKpi('kpi-fees', current.fees, previous.fees, value => currency.format(value), compare);
-            setKpi('kpi-sessions', current.completedCount, previous.completedCount, value => integer.format(value), compare);
-            setKpi('kpi-patients', current.patientCount, previous.patientCount, value => integer.format(value), compare);
-            setKpi('kpi-average', current.averageIncome, previous.averageIncome, value => currency.format(value), compare);
+        function renderKpis(current, previous, compare, comparisonError = false) {
+            setKpi('kpi-revenue', current.revenue, previous.revenue, value => currency.format(value), compare, comparisonError);
+            setKpi('kpi-fees', current.fees, previous.fees, value => currency.format(value), compare, comparisonError);
+            byId('kpi-fee-share').textContent = feeShareText(current.revenue, current.fees, current.missingAmountCount > 0);
+            setKpi('kpi-sessions', current.completedCount, previous.completedCount, value => integer.format(value), compare, comparisonError);
+            setKpi('kpi-patients', current.patientCount, previous.patientCount, value => integer.format(value), compare, comparisonError);
+            setKpi('kpi-average', current.averageIncome, previous.averageIncome, value => currency.format(value), compare, comparisonError);
             byId('sessions-per-patient').textContent = current.sessionsPerPatient.toLocaleString('es-ES', { maximumFractionDigits: 2 });
             byId('new-patients-total').textContent = integer.format(current.newPatientCount);
             byId('cancel-count').textContent = integer.format(current.cancelledCount);
@@ -599,9 +664,14 @@
             });
         }
 
-        function moneyMapToSortedArrays(map) {
-            const rows = [...map.entries()].sort((a, b) => b[1] - a[1]);
-            return { labels: rows.map(row => row[0]), values: rows.map(row => row[1]) };
+        function moneyMapToSortedArrays(revenue, fees) {
+            const labels = [...new Set([...revenue.keys(), ...fees.keys()])]
+                .sort((a, b) => (revenue.get(b) ?? 0) - (revenue.get(a) ?? 0));
+            return {
+                labels,
+                revenue: labels.map(label => revenue.get(label) ?? null),
+                fees: labels.map(label => fees.get(label) ?? null)
+            };
         }
 
         function chartOptions({ currencyAxis = false, horizontal = false, legend = true, stacked = false, rightPercentAxis = false } = {}) {
@@ -609,13 +679,13 @@
                 responsive: true,
                 maintainAspectRatio: false,
                 indexAxis: horizontal ? 'y' : 'x',
-                interaction: { mode: 'index', intersect: false },
+                interaction: { mode: 'index', axis: horizontal ? 'y' : 'x', intersect: false },
                 plugins: {
                     legend: { display: legend, position: 'top' },
                     tooltip: {
                         callbacks: {
                             label(context) {
-                                const value = context.parsed.y ?? context.parsed.x;
+                                const value = horizontal ? context.parsed.x : context.parsed.y;
                                 if (context.dataset.yAxisID === 'percentage' || context.dataset.yAxisID === 'y1') return `${context.dataset.label}: ${percent.format(value / 100)}`;
                                 return `${context.dataset.label}: ${currencyAxis || context.dataset.currency ? currency.format(value) : integer.format(value)}`;
                             }
@@ -685,41 +755,49 @@
             const hasBillable = model.billableCount > 0;
             const labels = months.map(month => month.label);
             const base = chartOptions({ currencyAxis: true });
+            base.plugins.tooltip.callbacks.footer = contexts => {
+                const month = months[contexts[0].dataIndex];
+                return feeShareText(month.revenue, month.fees, month.missingAmountCount > 0);
+            };
 
             drawChart('chart-economy', {
                 type: 'line',
                 data: { labels, datasets: [
-                    { label: 'Facturación', data: months.map(m => m.revenue), borderColor: palette[0], backgroundColor: '#3498db22', tension: .25 },
-                    { label: 'Honorarios', data: months.map(m => m.fees), borderColor: palette[1], backgroundColor: '#1abc9c22', tension: .25 },
-                    { label: 'Margen estimado', data: months.map(m => m.margin), borderColor: palette[2], backgroundColor: '#e67e2222', tension: .25 }
+                    { label: 'Facturación total', data: months.map(m => m.revenueCount || !m.billableCount ? m.revenue : null), borderColor: palette[0], backgroundColor: '#3498db22', tension: .25 },
+                    { label: 'Honorarios del facultativo', data: months.map(m => m.feesCount || !m.billableCount ? m.fees : null), borderColor: palette[1], backgroundColor: '#1abc9c22', tension: .25 }
                 ] },
                 options: base
             }, hasBillable);
 
-            const societyMoney = moneyMapToSortedArrays(aggregate.societyRevenue);
             const revenueTotal = model.revenue;
-            const societyOptions = chartOptions({ currencyAxis: true, horizontal: true, legend: false });
-            societyOptions.plugins.tooltip.callbacks.label = context => {
-                const value = context.parsed.x;
-                const share = revenueTotal ? percent.format(value / revenueTotal) : percent.format(0);
-                return `Facturación: ${currency.format(value)} (${share})`;
-            };
-            drawChart('chart-society-revenue', {
-                type: 'bar',
-                data: { labels: societyMoney.labels, datasets: [{ label: 'Facturación', data: societyMoney.values, backgroundColor: palette[0] }] },
-                options: societyOptions
-            }, societyMoney.values.length > 0);
-
-            for (const [id, source] of [
-                ['chart-clinic-revenue', aggregate.clinicRevenue],
-                ['chart-center-revenue', aggregate.centerRevenue]
+            for (const [id, source, fees, incomplete] of [
+                ['chart-society-revenue', aggregate.societyRevenue, aggregate.societyFees, aggregate.societyIncomplete],
+                ['chart-clinic-revenue', aggregate.clinicRevenue, aggregate.clinicFees, aggregate.clinicIncomplete],
+                ['chart-center-revenue', aggregate.centerRevenue, aggregate.centerFees, aggregate.centerIncomplete]
             ]) {
-                const data = moneyMapToSortedArrays(source);
+                const data = moneyMapToSortedArrays(source, fees);
+                const options = chartOptions({ currencyAxis: true, horizontal: true });
+                options.plugins.tooltip.callbacks.footer = contexts => {
+                    const index = contexts[0].dataIndex;
+                    const revenue = data.revenue[index];
+                    const fee = data.fees[index];
+                    const lines = [];
+                    if (revenue === null) lines.push('Facturación total: No disponible');
+                    if (fee === null) lines.push('Honorarios del facultativo: No disponible');
+                    lines.push(feeShareText(revenue, fee, incomplete.has(data.labels[index])));
+                    if (id === 'chart-society-revenue' && revenue !== null && revenueTotal > 0) {
+                        lines.push(`Peso sobre la facturación registrada: ${percent.format(revenue / revenueTotal)}`);
+                    }
+                    return lines;
+                };
                 drawChart(id, {
                     type: 'bar',
-                    data: { labels: data.labels, datasets: [{ label: 'Facturación', data: data.values, backgroundColor: palette[1] }] },
-                    options: chartOptions({ currencyAxis: true, horizontal: true, legend: false })
-                }, data.values.length > 0);
+                    data: { labels: data.labels, datasets: [
+                        { label: 'Facturación total', data: data.revenue, backgroundColor: palette[0] },
+                        { label: 'Honorarios del facultativo', data: data.fees, backgroundColor: palette[1] }
+                    ] },
+                    options
+                }, data.labels.length > 0);
             }
 
             const activePatients = months.map(m => m.patients.size);
@@ -751,8 +829,8 @@
             drawChart('chart-averages', {
                 type: 'line',
                 data: { labels, datasets: [
-                    { label: 'Ingreso medio', data: months.map(m => m.completedRevenueCount ? m.completedRevenue / m.completedRevenueCount : null), borderColor: palette[0], tension: .25 },
-                    { label: 'Honorario medio', data: months.map(m => m.completedFeesCount ? m.completedFees / m.completedFeesCount : null), borderColor: palette[1], tension: .25 }
+                    { label: 'Facturación media', data: months.map(m => m.completedRevenueCount ? m.completedRevenue / m.completedRevenueCount : null), borderColor: palette[0], tension: .25 },
+                    { label: 'Honorarios medios del facultativo', data: months.map(m => m.completedFeesCount ? m.completedFees / m.completedFeesCount : null), borderColor: palette[1], tension: .25 }
                 ] },
                 options: chartOptions({ currencyAxis: true })
             }, hasCompleted);
@@ -797,14 +875,18 @@
             }, model.entries.length > 0);
         }
 
-        function renderMessages(current, range) {
+        function renderMessages(current, range, previous, compare) {
             const message = byId('data-message');
             const problems = [];
+            if (compare && !range.comparisonValid) {
+                problems.push('El periodo de comparación no es válido. Comprueba las fechas.');
+            }
             if (current.unknownStatusCount) {
                 const names = [...current.unknownStatuses].map(([key, count]) => `${statusNames.get(key) || key || 'vacío'} (${count})`);
                 problems.push(`${current.unknownStatusCount} cita(s) tienen estados no reconocidos y no se clasifican como realizadas, cobrables o canceladas: ${names.join(', ')}.`);
             }
             if (current.missingAmountCount) problems.push(`${current.missingAmountCount} cita(s) cobrables no tienen importe total o importe del facultativo válido; los importes pueden quedar incompletos.`);
+            if (compare && range.comparisonValid && previous.missingAmountCount) problems.push(`${previous.missingAmountCount} cita(s) cobrables del periodo de comparación no tienen importes válidos; la comparación económica puede quedar incompleta.`);
             if (current.missingIdentityCount) problems.push(`${current.missingIdentityCount} sesión(es) realizada(s) no tienen identificador de paciente suficiente y no entran en los recuentos de pacientes.`);
             if (current.missingReferenceCount) problems.push(`${current.missingReferenceCount} sesión(es) no guardan referencia del paciente; se usa la referencia de la ficha si coincide de forma única o, en su defecto, el nombre normalizado para agrupar sin mostrarlo.`);
             if (appointments.filter(item => !item.fecha || !/^\d{4}-\d{2}-\d{2}$/.test(String(item.fecha))).length) {
@@ -815,7 +897,7 @@
             message.classList.toggle('warning', problems.length > 0);
             message.classList.remove('error');
             byId('period-summary').textContent = range.valid
-                ? `Periodo: ${dateLabel(range.start)} – ${dateLabel(range.end)}${byId('compare-filter').checked ? ` · comparación: ${dateLabel(range.previousStart)} – ${dateLabel(range.previousEnd)}` : ''}`
+                ? `Periodo: ${dateLabel(range.start)} – ${dateLabel(range.end)}${compare ? (range.comparisonValid ? ` · comparación: ${dateLabel(range.previousStart)} – ${dateLabel(range.previousEnd)}` : ' · comparación: intervalo no válido') : ''}`
                 : 'Selecciona un intervalo de fechas válido para ver las estadísticas.';
         }
 
@@ -836,6 +918,7 @@
                 byId('data-message').textContent = 'El intervalo personalizado no es válido. Comprueba las fechas.';
                 byId('data-message').hidden = false;
                 byId('data-message').classList.add('warning');
+                byId('period-summary').textContent = 'Selecciona un intervalo de fechas válido para ver las estadísticas.';
                 for (const id of ['chart-economy', 'chart-society-revenue', 'chart-clinic-revenue', 'chart-center-revenue', 'chart-activity', 'chart-new-returning', 'chart-weekday', 'chart-averages', 'chart-hour', 'chart-society-patients', 'chart-new-patients', 'chart-cancellations']) {
                     drawChart(id, {}, false);
                 }
@@ -843,8 +926,10 @@
             }
 
             const current = buildPeriodSummary(appointments, { start: range.start, end: range.end }, filters, patientReferenceIndex);
-            const previous = buildPeriodSummary(appointments, { start: range.previousStart, end: range.previousEnd }, filters, patientReferenceIndex);
-            renderKpis(current, previous, compare);
+            const previous = compare && range.comparisonValid
+                ? buildPeriodSummary(appointments, { start: range.previousStart, end: range.previousEnd }, filters, patientReferenceIndex)
+                : current;
+            renderKpis(current, previous, compare && range.comparisonValid, compare && !range.comparisonValid);
             renderPatientRetention(buildPatientRetention(
                 appointments,
                 { start: range.start, end: range.end },
@@ -852,7 +937,7 @@
                 patientReferenceIndex,
                 localDateString()
             ));
-            renderMessages(current, range);
+            renderMessages(current, range, previous, compare);
             renderCharts(current, range);
         }
 
@@ -887,6 +972,24 @@
             byId('date-to').value = today;
         }
 
+        function updateComparisonControls() {
+            const enabled = byId('compare-filter').checked;
+            const custom = byId('comparison-period').value === 'custom';
+            byId('comparison-settings').hidden = !enabled;
+            document.querySelectorAll('.comparison-custom-date').forEach(element => {
+                element.hidden = !custom;
+            });
+            if (enabled && custom && !customComparisonInitialized) {
+                const range = getSelectedRange();
+                if (range.valid) {
+                    const start = shiftMonth(range.start, -1);
+                    byId('comparison-from').value = start;
+                    byId('comparison-to').value = monthEnd(start);
+                    customComparisonInitialized = true;
+                }
+            }
+        }
+
         async function loadUserData(user) {
             currentUid = user.uid;
             const userName = byId('user-name');
@@ -915,8 +1018,20 @@
             });
             renderDashboard();
         });
-        ['date-from', 'date-to', 'clinic-filter', 'center-filter', 'society-filter', 'compare-filter'].forEach(id => {
+        ['date-from', 'date-to', 'clinic-filter', 'center-filter', 'society-filter'].forEach(id => {
             byId(id).addEventListener('change', renderDashboard);
+        });
+        ['comparison-from', 'comparison-to'].forEach(id => {
+            byId(id).addEventListener('change', () => {
+                customComparisonInitialized = true;
+                renderDashboard();
+            });
+        });
+        ['compare-filter', 'comparison-period'].forEach(id => {
+            byId(id).addEventListener('change', () => {
+                updateComparisonControls();
+                renderDashboard();
+            });
         });
         byId('logout-btn').addEventListener('click', () => signOut(auth));
 

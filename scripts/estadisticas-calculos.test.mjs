@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
+import { runInNewContext } from 'node:vm';
 
 const source = await readFile(new URL('../js/estadisticas-calculos.js', import.meta.url), 'utf8');
 const calculations = await import(`data:text/javascript;base64,${Buffer.from(source).toString('base64')}`);
@@ -9,7 +10,8 @@ const {
     buildPatientRetention,
     buildPeriodSummary,
     createPatientReferenceIndex,
-    sameDatesPreviousYear
+    sameDatesPreviousYear,
+    validDateRange
 } = calculations;
 
 const range = { start: '2026-01-01', end: '2026-01-31' };
@@ -22,6 +24,106 @@ test('compara las mismas fechas del año anterior y ajusta el 29 de febrero', ()
         start: '2023-02-28', end: '2023-03-31', valid: true
     });
     assert.equal(sameDatesPreviousYear({ start: '2026-02-01', end: '2026-01-01' }).valid, false);
+});
+
+test('compara los indicadores con el periodo elegido y avisa si las fechas no son válidas', async () => {
+    const html = await readFile(new URL('../estadisticas.html', import.meta.url), 'utf8');
+    const section = (start, end) => html.slice(html.indexOf(start), html.indexOf(end));
+    const elements = new Map();
+    const byId = id => {
+        if (!elements.has(id)) elements.set(id, {
+            value: '', checked: false, textContent: '', hidden: false,
+            classList: { add() {}, remove() {}, toggle() {} },
+            append(node) { this.textContent += node.textContent; }
+        });
+        return elements.get(id);
+    };
+    const context = {
+        byId, validDateRange, sameDatesPreviousYear, buildPeriodSummary,
+        buildPatientRetention: () => ({}), renderPatientRetention() {},
+        renderCharts: (model, selectedRange) => { context.chartRange = selectedRange; },
+        currency: new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR' }),
+        integer: new Intl.NumberFormat('es-ES', { maximumFractionDigits: 0 }),
+        percent: new Intl.NumberFormat('es-ES', { style: 'percent', maximumFractionDigits: 1 }),
+        document: {
+            createTextNode: text => ({ textContent: text }),
+            createElement: () => ({ textContent: '', className: '' })
+        },
+        patientReferenceIndex: new Map(),
+        statusNames: new Map(),
+        appointments: [
+            { fecha: '2025-03-02', estado: 'completed', clinica: 'A', referenciaPaciente: 'P1', importe: 150, importe_facultativo: 75 },
+            { fecha: '2026-01-02', estado: 'completed', clinica: 'A', referenciaPaciente: 'P1', importe: 50, importe_facultativo: 20 },
+            { fecha: '2026-02-02', estado: 'completed', clinica: 'A', referenciaPaciente: 'P1', importe: 100, importe_facultativo: 60 },
+            { fecha: '2026-02-03', estado: 'completed', clinica: 'B', referenciaPaciente: 'P2', importe: 900, importe_facultativo: 450 },
+            { fecha: '2026-03-02', estado: 'completed', clinica: 'A', referenciaPaciente: 'P1', importe: 300, importe_facultativo: 180 }
+        ]
+    };
+    runInNewContext([
+        section('function localDateString(', 'function formatMonth('),
+        section('function selectedFilters(', 'function makeMonthlyData('),
+        section('function feeShareText(', 'function renderPatientRetention('),
+        section('function renderMessages(', 'function addFilterOptions(')
+    ].join('\n'), context);
+
+    byId('period-filter').value = 'custom';
+    byId('date-from').value = '2026-03-01';
+    byId('date-to').value = '2026-03-31';
+    byId('clinic-filter').value = 'A';
+    byId('compare-filter').checked = true;
+    byId('comparison-period').value = 'previous-year';
+    context.renderDashboard();
+    assert.match(byId('period-summary').textContent, /comparación: 01\/03\/2025 – 31\/03\/2025/);
+    assert.match(byId('kpi-revenue-detail').textContent, /150,00.*\+100/);
+
+    byId('comparison-period').value = 'previous-month';
+    context.renderDashboard();
+    assert.match(byId('period-summary').textContent, /comparación: 01\/02\/2026 – 28\/02\/2026/);
+    assert.match(byId('kpi-revenue-detail').textContent, /100,00.*\+200/);
+    assert.match(byId('kpi-fees-detail').textContent, /60,00.*\+200/);
+
+    byId('comparison-period').value = 'custom';
+    byId('comparison-from').value = '2026-01-01';
+    byId('comparison-to').value = '2026-01-31';
+    context.renderDashboard();
+    assert.match(byId('period-summary').textContent, /comparación: 01\/01\/2026 – 31\/01\/2026/);
+    assert.match(byId('kpi-revenue-detail').textContent, /50,00.*\+500/);
+
+    context.appointments.push({ fecha: '2026-01-03', estado: 'completed', clinica: 'A', referenciaPaciente: 'P1', importe: 0, importe_facultativo: '' });
+    context.renderDashboard();
+    assert.match(byId('data-message').textContent, /periodo de comparación no tienen importes válidos/);
+
+    byId('comparison-from').value = '2023-01-01';
+    byId('comparison-to').value = '2023-01-31';
+    context.renderDashboard();
+    assert.match(byId('kpi-revenue-detail').textContent, /sin base comparable/);
+
+    byId('comparison-from').value = '2026-02-01';
+    byId('comparison-to').value = '2026-01-31';
+    context.renderDashboard();
+    assert.match(byId('data-message').textContent, /periodo de comparación no es válido/);
+    assert.equal(byId('kpi-revenue-detail').textContent, 'Comparación no disponible: revisa las fechas.');
+    assert.equal(byId('kpi-revenue').textContent, context.currency.format(300));
+    assert.equal(context.chartRange.start, '2026-03-01');
+
+    byId('compare-filter').checked = false;
+    context.renderDashboard();
+    assert.equal(byId('kpi-revenue-detail').textContent, 'Comparación desactivada');
+    assert.doesNotMatch(byId('period-summary').textContent, /comparación/);
+    assert.equal(byId('data-message').hidden, true);
+
+    byId('date-from').value = '2024-03-01';
+    byId('date-to').value = '2024-03-31';
+    byId('comparison-period').value = 'previous-month';
+    const leap = context.getSelectedRange();
+    assert.equal(leap.previousStart, '2024-02-01');
+    assert.equal(leap.previousEnd, '2024-02-29');
+    byId('date-from').value = '2026-01-01';
+    byId('date-to').value = '2026-01-31';
+    const newYear = context.getSelectedRange();
+    assert.equal(newYear.previousStart, '2025-12-01');
+    assert.equal(newYear.previousEnd, '2025-12-31');
+    assert.equal(validDateRange({ start: '2026-02-30', end: '2026-03-01' }), false);
 });
 
 test('distingue sesiones realizadas, no presentadas cobrables y cancelaciones', () => {
@@ -178,4 +280,102 @@ test('avisa de importes ausentes y estados desconocidos sin convertir cancelacio
     assert.equal(summary.cancelledCount, 1);
     assert.equal(summary.unknownStatusCount, 1);
     assert.equal(summary.missingAmountCount, 1);
+});
+
+test('compara facturación y honorarios en las gráficas y calcula su porcentaje solo con importes completos', async () => {
+    const html = await readFile(new URL('../estadisticas.html', import.meta.url), 'utf8');
+    const section = (start, end) => html.slice(html.indexOf(start), html.indexOf(end));
+    const configs = new Map();
+    const elements = new Map();
+    const context = {
+        currency: new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR' }),
+        integer: new Intl.NumberFormat('es-ES', { maximumFractionDigits: 0 }),
+        percent: new Intl.NumberFormat('es-ES', { style: 'percent', maximumFractionDigits: 1 }),
+        palette: Array(8).fill('#000'),
+        drawChart: (id, config) => configs.set(id, config),
+        byId: id => {
+            if (!elements.has(id)) elements.set(id, { textContent: '' });
+            return elements.get(id);
+        }
+    };
+    runInNewContext([
+        section('function shiftMonth(', 'function setKpi('),
+        section('function setKpi(', 'function renderPatientRetention('),
+        section('function moneyMapToSortedArrays(', 'function drawChart('),
+        section('function renderCharts(', 'function renderMessages(')
+    ].join('\n'), context);
+
+    const summary = buildPeriodSummary([
+        { fecha: '2026-01-05', estado: 'completed', clinica: 'A', centro: 'Norte', sociedad: 'S1', importe: 100, importe_facultativo: 60 },
+        { fecha: '2026-01-06', estado: 'no_presentado', clinica: 'A', centro: 'Sur', sociedad: 'S2', importe: 50, importe_facultativo: 25 },
+        { fecha: '2026-01-07', estado: 'completed', clinica: 'A', centro: 'Norte', sociedad: 'S1', importe: '', importe_facultativo: 10 },
+        { fecha: '2026-01-08', estado: 'completed', clinica: 'B', centro: 'Norte', sociedad: 'S1', importe: 200, importe_facultativo: 0 },
+        { fecha: '2026-01-09', estado: 'completed', clinica: 'C', centro: 'Este', sociedad: 'S3', importe: 40, importe_facultativo: '' },
+        { fecha: '2026-01-11', estado: 'completed', clinica: 'D', centro: 'Oeste', sociedad: 'S4', importe: '', importe_facultativo: 30 },
+        { fecha: '2026-01-12', estado: 'completed', clinica: 'E', centro: 'Central', sociedad: 'S5', importe: 0, importe_facultativo: 0 },
+        { fecha: '2026-01-10', estado: 'cancelled', clinica: 'A', centro: 'Norte', importe: 500, importe_facultativo: 500 },
+        { fecha: '2026-02-01', estado: 'completed', clinica: 'A', centro: 'Norte', importe: 500, importe_facultativo: 500 }
+    ], range);
+    context.renderCharts(summary, range);
+
+    const format = value => context.currency.format(value);
+    const check = (id, name, revenue, fee, share) => {
+        const chart = configs.get(id);
+        assert.equal(chart.options.interaction.axis, 'y');
+        const dataIndex = chart.data.labels.indexOf(name);
+        assert.notEqual(dataIndex, -1);
+        assert.equal(chart.data.datasets[0].data[dataIndex], revenue);
+        assert.equal(chart.data.datasets[1].data[dataIndex], fee);
+        assert.equal(chart.data.datasets[0].label, 'Facturación total');
+        assert.equal(chart.data.datasets[1].label, 'Honorarios del facultativo');
+        const footer = chart.options.plugins.tooltip.callbacks.footer([{ dataIndex }]);
+        assert.ok(footer.includes(`Honorarios sobre facturación: ${share}`));
+        if (fee === null) assert.ok(footer.includes('Honorarios del facultativo: No disponible'));
+        if (revenue === null) assert.ok(footer.includes('Facturación total: No disponible'));
+        if (revenue !== null) {
+            const label = chart.options.plugins.tooltip.callbacks.label({ parsed: { x: revenue, y: dataIndex }, dataset: chart.data.datasets[0] });
+            assert.equal(label, `Facturación total: ${format(revenue)}`);
+        }
+    };
+    check('chart-clinic-revenue', 'A', 150, 95, 'No disponible (faltan importes)');
+    check('chart-clinic-revenue', 'B', 200, 0, context.percent.format(0));
+    check('chart-clinic-revenue', 'C', 40, null, 'No disponible (faltan importes)');
+    check('chart-clinic-revenue', 'D', null, 30, 'No disponible (faltan importes)');
+    check('chart-clinic-revenue', 'E', 0, 0, 'No disponible');
+    check('chart-center-revenue', 'Norte', 300, 70, 'No disponible (faltan importes)');
+    check('chart-center-revenue', 'Sur', 50, 25, context.percent.format(0.5));
+    check('chart-center-revenue', 'Este', 40, null, 'No disponible (faltan importes)');
+    check('chart-society-revenue', 'S2', 50, 25, context.percent.format(0.5));
+    const society = configs.get('chart-society-revenue');
+    const societyIndex = society.data.labels.indexOf('S2');
+    assert.ok(society.options.plugins.tooltip.callbacks.footer([{ dataIndex: societyIndex }])
+        .includes(`Peso sobre la facturación registrada: ${context.percent.format(50 / 390)}`));
+
+    const horizontalLabel = configs.get('chart-society-patients').options.plugins.tooltip.callbacks.label;
+    assert.equal(horizontalLabel({ parsed: { x: 7, y: 1 }, dataset: { label: 'Pacientes atendidos' } }), 'Pacientes atendidos: 7');
+    const economy = configs.get('chart-economy');
+    assert.equal(economy.options.interaction.axis, 'x');
+    assert.equal(economy.data.datasets.length, 2);
+    assert.equal(economy.data.datasets[0].data[0], 390);
+    assert.equal(economy.data.datasets[1].data[0], 125);
+    assert.equal(economy.options.plugins.tooltip.callbacks.footer([{ dataIndex: 0 }]), 'Honorarios sobre facturación: No disponible (faltan importes)');
+    assert.equal(context.feeShareText(200, 80, false), `Honorarios sobre facturación: ${context.percent.format(0.4)}`);
+    assert.equal(context.feeShareText(0, 0, false), 'Honorarios sobre facturación: No disponible');
+    assert.equal(context.feeShareText(200, 80, true), 'Honorarios sobre facturación: No disponible (faltan importes)');
+    const averages = configs.get('chart-averages');
+    assert.equal(averages.data.datasets[0].label, 'Facturación media');
+    assert.equal(averages.data.datasets[1].label, 'Honorarios medios del facultativo');
+
+    const filtered = buildPeriodSummary(summary.entries.map(entry => entry.appointment), range, { center: 'Sur' });
+    context.renderKpis(filtered, filtered, false);
+    context.renderCharts(filtered, range);
+    assert.equal(elements.get('kpi-fee-share').textContent, `Honorarios sobre facturación: ${context.percent.format(0.5)}`);
+    const filteredEconomy = configs.get('chart-economy');
+    assert.equal(filteredEconomy.data.datasets[0].data[0], 50);
+    assert.equal(filteredEconomy.data.datasets[1].data[0], 25);
+    assert.equal(filteredEconomy.options.plugins.tooltip.callbacks.footer([{ dataIndex: 0 }]), `Honorarios sobre facturación: ${context.percent.format(0.5)}`);
+    assert.deepEqual([...configs.get('chart-clinic-revenue').data.labels], ['A']);
+
+    context.renderKpis(summary, summary, false);
+    assert.equal(elements.get('kpi-fee-share').textContent, 'Honorarios sobre facturación: No disponible (faltan importes)');
 });

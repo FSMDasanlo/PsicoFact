@@ -26,6 +26,10 @@ function validDate(value) {
     return date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day;
 }
 
+export function validDateRange(range) {
+    return validDate(range.start) && validDate(range.end) && range.start <= range.end;
+}
+
 function moneyValue(value) {
     if (value === null || value === undefined || String(value).trim() === '') return null;
     const amount = Number(value);
@@ -59,7 +63,7 @@ function datePreviousYear(value) {
 }
 
 export function sameDatesPreviousYear(range) {
-    if (!validDate(range.start) || !validDate(range.end) || range.start > range.end) {
+    if (!validDateRange(range)) {
         return { start: '', end: '', valid: false };
     }
     return {
