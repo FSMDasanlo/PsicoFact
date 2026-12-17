@@ -28,14 +28,16 @@
             box-shadow: 0 4px 8px rgba(0,0,0,0.1);
             border-color: var(--turquesa);
         }
-        .action-button img {
+        .action-button img,
+        .action-button svg {
             width: 20px;
             height: 20px;
+        }
+        .action-button img {
             object-fit: contain;
         }
-        .action-button.emoji {
-            font-size: 20px;
-            line-height: 1;
+        .action-button svg {
+            color: var(--azul-oscuro);
         }
         /* Colores específicos para ayudar visualmente si se desea */
         .btn-expediente:hover { background-color: #f8f9fa; }
@@ -348,19 +350,33 @@
                         <td>${p.sociedad || '-'}</td>
                         <td>${p.clinica || '-'}</td>
                         <td style="text-align: center; white-space: nowrap;">
-                            <a href="Expediente_paciente.html?id=${p.id}" class="action-button emoji btn-expediente" title="Ver Expediente">📂</a>
+                            <a href="Expediente_paciente.html?id=${p.id}" class="action-button btn-expediente" title="Ver Expediente" aria-label="Ver Expediente">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <path d="M3 19V5a2 2 0 0 1 2-2h5l2 3h7a2 2 0 0 1 2 2v2"/>
+                                    <path d="M3 19l2-8h17l-2 8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>
+                                </svg>
+                            </a>
                             
                             <a href="evaluacion.html?id=${p.id}" class="action-button btn-evaluacion" title="Evaluación">
                                 <img src="img/evaluación.png" alt="Eval">
                             </a>
 
-                            <a href="agenda.html?paciente=${encodeURIComponent(p.nombre + ' ' + p.apellidos)}" class="action-button emoji btn-agenda" title="Ver Agenda/Citas">📅</a>
+                            <a href="agenda.html?paciente=${encodeURIComponent(p.nombre + ' ' + p.apellidos)}" class="action-button btn-agenda" title="Ver Agenda/Citas" aria-label="Ver Agenda/Citas">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <rect x="3" y="5" width="18" height="16" rx="2"/>
+                                    <path d="M7 3v4M17 3v4M3 10h18M8 14h2M14 14h2M8 17h2M14 17h2"/>
+                                </svg>
+                            </a>
                             
                             <a href="psilogia.html?id=${p.id}" class="action-button btn-psilogia" title="IA PsicoFact">
                                 <img src="img/Psia.png" alt="IA">
                             </a>
                             
-                            <a href="LineaVida.html?id=${p.id}" class="action-button emoji btn-lineavida" title="Línea de Vida">🧬</a>
+                            <a href="LineaVida.html?id=${p.id}" class="action-button btn-lineavida" title="Línea de Vida" aria-label="Línea de Vida">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <path d="M6 3c0 8 12 10 12 18M18 3C18 11 6 13 6 21M7 7h10M7 17h10"/>
+                                </svg>
+                            </a>
                         </td>
                     </tr>`;
             });
