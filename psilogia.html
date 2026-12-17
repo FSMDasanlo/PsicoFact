@@ -26,6 +26,7 @@
         .card-ia.pautas { border-bottom: 5px solid #1abc9c !important; }
         .card-ia.mapa { border-bottom: 5px solid #f39c12 !important; }
         .card-ia.copiloto { border-bottom: 5px solid #e74c3c !important; }
+        .card-ia.plan { border-bottom: 5px solid #1abc9c !important; }
 
         .card-ia::after {
             content: '✨';
@@ -91,6 +92,11 @@
                 <h3 style="color: var(--azul-oscuro);">Copiloto de Sesión</h3>
                 <p class="card-description">Transcripción inteligente y generación automática de borradores de notas en tiempo real.</p>
             </a>
+
+            <a href="#" id="link-plan-bienestar" class="menu-card card-ia plan">
+                <h3 style="color: var(--azul-oscuro);">Plan de Bienestar</h3>
+                <p class="card-description">Prevención de recaídas y mantenimiento de avances del paciente.</p>
+            </a>
         </div>
     </main>
 
@@ -136,6 +142,7 @@
                         document.getElementById('link-pautas').href = `Pautas.html?id=${patientId}`;
                         document.getElementById('link-mapa').href = `Mapa_calor.html?id=${patientId}`;
                         document.getElementById('link-copiloto').href = `Copiloto.html?id=${patientId}`;
+                        document.getElementById('link-plan-bienestar').href = `plan_bienestar.html?id=${patientId}`;
                     }
                 } catch(e) { console.error(e); }
             }
