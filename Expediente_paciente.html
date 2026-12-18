@@ -88,15 +88,16 @@
                 </div>
             </div>
 
-            <div id="container-list">
-                <table class="agenda-table">
+            <div id="container-list" class="expediente-citas-wrapper">
+                <table class="agenda-table expediente-citas-table">
                     <thead>
                         <tr>
                             <th>Fecha</th>
                             <th>Hora</th>
                             <th>Clínica</th>
-                            <th>Observaciones <a href="javascript:void(0)" onclick="showAllNotes()" title="Ver resumen de notas" style="text-decoration:none; margin-left:5px;">📄</a></th>
-                            <th>Estado</th>
+                            <th>Obs. de la cita <a href="javascript:void(0)" onclick="showAllNotes()" title="Ver resumen de notas" style="text-decoration:none; margin-left:5px;">📄</a></th>
+                            <th>Notas de la sesión</th>
+                            <th class="expediente-estado-header">Estado</th>
                         </tr>
                     </thead>
                     <tbody id="historial-citas">
@@ -147,6 +148,32 @@
         </div>
     </div>
 
+    <div id="modalNotasSesion" class="modal" role="dialog" aria-modal="true" aria-labelledby="modalNotasSesionTitulo">
+        <div class="modal-content modal-notas-sesion-content">
+            <div class="agenda-header">
+                <div>
+                    <h2 id="modalNotasSesionTitulo">Notas de la sesión</h2>
+                    <p id="modalNotasSesionFecha" class="session-notes-date"></p>
+                </div>
+                <button type="button" class="close-modal" aria-label="Cerrar" onclick="closeSessionNotesModal()">&times;</button>
+            </div>
+            <label for="notasSesionTexto">Texto de la sesión</label>
+            <textarea id="notasSesionTexto" rows="10" placeholder="Escribe las notas de la sesión..."></textarea>
+            <div class="session-notes-tools">
+                <button type="button" id="btn-ocr-notas" class="btn-turquesa" onclick="document.getElementById('imagenNotasSesion').click()">
+                    📷 Extraer texto de una imagen
+                </button>
+                <input id="imagenNotasSesion" type="file" accept="image/*" hidden>
+                <span>La imagen se procesa en este navegador; no se sube ni se guarda.</span>
+            </div>
+            <p id="estadoNotasSesion" class="session-notes-status" role="status" aria-live="polite"></p>
+            <div class="form-actions full-width session-notes-actions">
+                <button type="button" class="back-link" onclick="closeSessionNotesModal()">Cancelar</button>
+                <button type="button" id="guardarNotasSesion" class="btn-turquesa">Guardar</button>
+            </div>
+        </div>
+    </div>
+
     <footer>
         <p>&copy; 2026 PsicoFact - Gestión de Psicología</p>
     </footer>
@@ -154,7 +181,7 @@
     <script src="js/config.js"></script>
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
-        import { getFirestore, doc, getDoc, collection, query, where, getDocs, orderBy } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+        import { getFirestore, doc, getDoc, collection, query, where, getDocs, orderBy, updateDoc } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
         import { getAuth, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 
         const firebaseConfig = window.APP_CONFIG.firebase;
@@ -288,23 +315,7 @@
                 patientAppsData.sort((a, b) => b.fecha.localeCompare(a.fecha));
                 renderSessionSummary();
 
-                patientAppsData.forEach(c => {
-                    const status = normalizeAppointmentStatus(c.estado);
-                    const statusLabel = status === 'completed' ? 'Realizada' : (status === 'cancelled' ? 'Cancelada' : (status === 'no-show' ? 'No presentado' : 'Pendiente'));
-                    tbody.innerHTML += `
-                        <tr class="${status === 'cancelled' ? 'row-cancelled' : ''}">
-                            <td>${formatDate(c.fecha)}</td>
-                            <td>${c.hora || '-'}</td>
-                            <td>${c.clinica || '-'}</td>
-                            <td>${c.observaciones || c.obs || '-'}</td>
-                            <td><span class="status-pill ${c.estado}">${statusLabel}</span></td>
-                        </tr>
-                    `;
-                });
-
-                if (patientAppsData.length === 0) {
-                    tbody.innerHTML = '<tr><td colspan="5" style="text-align: center; color: #95a5a6;">No hay citas registradas</td></tr>';
-                }
+                renderAppointmentRows();
 
                 // Inicializar calendario si hay datos o simplemente limpiar
                 renderAnnualCalendar();
@@ -313,6 +324,48 @@
                 console.error("Error cargando expediente:", error);
                 alert("Error al cargar los datos del expediente.");
             }
+        }
+
+        function escapeHtml(value) {
+            return String(value ?? '').replace(/[&<>"']/g, character => ({
+                '&': '&amp;',
+                '<': '&lt;',
+                '>': '&gt;',
+                '"': '&quot;',
+                "'": '&#39;'
+            })[character]);
+        }
+
+        function renderAppointmentRows() {
+            const tbody = document.getElementById('historial-citas');
+            if (patientAppsData.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="6" class="session-empty-cell" style="text-align: center; color: #95a5a6;">No hay citas registradas</td></tr>';
+                return;
+            }
+
+            tbody.innerHTML = patientAppsData.map(appointment => {
+                const status = normalizeAppointmentStatus(appointment.estado);
+                const rawStatus = String(appointment.estado || '').toLowerCase();
+                const statusClass = ['confirmed', 'pending', 'completed', 'cancelled', 'no-show'].includes(rawStatus) ? rawStatus : status;
+                const statusLabel = status === 'completed' ? 'Realizada' : (status === 'cancelled' ? 'Cancelada' : (status === 'no-show' ? 'No presentado' : 'Pendiente'));
+                const sessionNotes = String(appointment.notas_sesion || '');
+                const notePreview = sessionNotes.length > 50
+                    ? `${sessionNotes.slice(0, 50).trimEnd()}...`
+                    : sessionNotes;
+                const noteAction = sessionNotes.trim()
+                    ? `<button type="button" class="session-note-action" data-session-note-id="${escapeHtml(appointment.id)}" aria-label="Editar notas de la sesión" title="Editar notas de la sesión">✏️</button>`
+                    : `<button type="button" class="session-note-action" data-session-note-id="${escapeHtml(appointment.id)}" aria-label="Añadir notas de la sesión" title="Añadir notas de la sesión">+</button>`;
+                return `
+                    <tr class="${status === 'cancelled' ? 'row-cancelled' : ''}">
+                        <td data-label="Fecha">${escapeHtml(formatDate(appointment.fecha))}</td>
+                        <td data-label="Hora">${escapeHtml(appointment.hora || '-')}</td>
+                        <td data-label="Clínica">${escapeHtml(appointment.clinica || '-')}</td>
+                        <td data-label="Obs. de la cita">${escapeHtml(appointment.observaciones || appointment.obs || '-')}</td>
+                        <td data-label="Notas de la sesión" class="session-note-cell"><div class="session-note-content"><span class="session-note-preview">${escapeHtml(notePreview)}</span>${noteAction}</div></td>
+                        <td data-label="Estado" class="expediente-estado-cell"><span class="status-pill ${statusClass}">${statusLabel}</span></td>
+                    </tr>
+                `;
+            }).join('');
         }
 
         function normalizeAppointmentStatus(status) {
@@ -400,6 +453,210 @@
 
         document.getElementById('prev-year').addEventListener('click', () => { calendarYear--; renderAnnualCalendar(); });
         document.getElementById('next-year').addEventListener('click', () => { calendarYear++; renderAnnualCalendar(); });
+
+        let selectedSessionAppointmentId = null;
+        const sessionNotesModal = document.getElementById('modalNotasSesion');
+        const sessionNotesText = document.getElementById('notasSesionTexto');
+        const sessionNotesStatus = document.getElementById('estadoNotasSesion');
+        const sessionNotesImage = document.getElementById('imagenNotasSesion');
+        const sessionNotesSaveButton = document.getElementById('guardarNotasSesion');
+        const sessionNotesOcrButton = document.getElementById('btn-ocr-notas');
+
+        document.getElementById('historial-citas').addEventListener('click', event => {
+            if (!(event.target instanceof Element)) return;
+            const button = event.target.closest('button[data-session-note-id]');
+            if (button) openSessionNotes(button.dataset.sessionNoteId);
+        });
+
+        function openSessionNotes(appointmentId) {
+            const appointment = patientAppsData.find(item => item.id === appointmentId);
+            if (!appointment) {
+                console.error('No se encontró la cita para editar sus notas:', appointmentId);
+                return;
+            }
+            selectedSessionAppointmentId = appointmentId;
+            sessionNotesText.value = appointment.notas_sesion || '';
+            sessionNotesStatus.textContent = '';
+            sessionNotesImage.value = '';
+            document.getElementById('modalNotasSesionFecha').textContent =
+                `${formatDate(appointment.fecha)}${appointment.hora ? ` · ${appointment.hora}` : ''}`;
+            sessionNotesModal.style.display = 'flex';
+            sessionNotesText.focus();
+        }
+
+        window.closeSessionNotesModal = function() {
+            sessionNotesModal.style.display = 'none';
+            selectedSessionAppointmentId = null;
+        }
+
+        sessionNotesSaveButton.addEventListener('click', async () => {
+            if (!selectedSessionAppointmentId) return;
+            sessionNotesSaveButton.disabled = true;
+            sessionNotesStatus.textContent = 'Guardando notas...';
+            try {
+                const notes = sessionNotesText.value.trim();
+                await updateDoc(uDoc('citas', selectedSessionAppointmentId), { notas_sesion: notes });
+                const appointment = patientAppsData.find(item => item.id === selectedSessionAppointmentId);
+                if (appointment) appointment.notas_sesion = notes;
+                renderAppointmentRows();
+                closeSessionNotesModal();
+            } catch (error) {
+                console.error('Error guardando las notas de la sesión:', error);
+                sessionNotesStatus.textContent = 'No se pudieron guardar las notas. Comprueba la conexión e inténtalo de nuevo.';
+            } finally {
+                sessionNotesSaveButton.disabled = false;
+            }
+        });
+
+        async function prepareSessionNotesImage(file, tesseract) {
+            const bitmap = await createImageBitmap(file);
+            try {
+                const analysisScale = Math.min(1, 1200 / bitmap.width);
+                const analysisWidth = Math.max(1, Math.round(bitmap.width * analysisScale));
+                const analysisHeight = Math.max(1, Math.round(bitmap.height * analysisScale));
+                const analysisCanvas = document.createElement('canvas');
+                analysisCanvas.width = analysisWidth;
+                analysisCanvas.height = analysisHeight;
+                const analysisContext = analysisCanvas.getContext('2d', { willReadFrequently: true });
+                if (!analysisContext) throw new Error('No se pudo analizar la imagen.');
+                analysisContext.drawImage(bitmap, 0, 0, analysisWidth, analysisHeight);
+
+                // Detecta la franja con más trazos para reducir el fondo de la fotografía.
+                const pixels = analysisContext.getImageData(0, 0, analysisWidth, analysisHeight).data;
+                const rowScores = new Float32Array(analysisHeight);
+                const smoothedScores = new Float32Array(analysisHeight);
+                for (let y = 1; y < analysisHeight; y++) {
+                    let score = 0;
+                    for (let x = 0; x < analysisWidth - 1; x++) {
+                        const index = (y * analysisWidth + x) * 4;
+                        const nextIndex = index + 4;
+                        const currentGray = pixels[index] * 0.299 + pixels[index + 1] * 0.587 + pixels[index + 2] * 0.114;
+                        const nextGray = pixels[nextIndex] * 0.299 + pixels[nextIndex + 1] * 0.587 + pixels[nextIndex + 2] * 0.114;
+                        if (Math.abs(currentGray - nextGray) > 18 &&
+                            Math.min(currentGray, nextGray) > 35 &&
+                            Math.max(currentGray, nextGray) < 245) {
+                            score++;
+                        }
+                    }
+                    rowScores[y] = score;
+                }
+
+                for (let y = 2; y < analysisHeight - 2; y++) {
+                    smoothedScores[y] = (
+                        rowScores[y - 2] + rowScores[y - 1] + rowScores[y] +
+                        rowScores[y + 1] + rowScores[y + 2]
+                    ) / 5;
+                }
+
+                let peakScore = 0;
+                for (const score of smoothedScores) peakScore = Math.max(peakScore, score);
+                const activityThreshold = Math.max(8, peakScore * 0.4);
+                const activeRows = [];
+                for (let y = 0; y < analysisHeight; y++) {
+                    if (smoothedScores[y] >= activityThreshold) activeRows.push(y);
+                }
+
+                let cropTop = 0;
+                let cropBottom = bitmap.height;
+                let textBands = 0;
+                if (activeRows.length && peakScore >= 8) {
+                    const padding = Math.max(20, Math.round(analysisHeight * 0.02));
+                    cropTop = Math.max(0, Math.floor((activeRows[0] - padding) / analysisScale));
+                    cropBottom = Math.min(bitmap.height, Math.ceil((activeRows[activeRows.length - 1] + padding) / analysisScale));
+                    if (cropBottom - cropTop > bitmap.height * 0.75) {
+                        cropTop = 0;
+                        cropBottom = bitmap.height;
+                    } else {
+                        let previousRow = -Infinity;
+                        const bandGap = Math.max(10, Math.round(analysisHeight * 0.01));
+                        for (const row of activeRows) {
+                            if (row - previousRow > bandGap) textBands++;
+                            previousRow = row;
+                        }
+                    }
+                }
+
+                const sourceHeight = cropBottom - cropTop;
+                const outputScale = Math.min(2, 2200 / bitmap.width, 3200 / sourceHeight);
+                const canvas = document.createElement('canvas');
+                canvas.width = Math.max(1, Math.round(bitmap.width * outputScale));
+                canvas.height = Math.max(1, Math.round(sourceHeight * outputScale));
+                const context = canvas.getContext('2d', { willReadFrequently: true });
+                if (!context) throw new Error('No se pudo preparar la imagen para OCR.');
+                context.imageSmoothingQuality = 'high';
+                context.filter = 'grayscale(1) contrast(150%)';
+                context.drawImage(
+                    bitmap,
+                    0, cropTop, bitmap.width, sourceHeight,
+                    0, 0, canvas.width, canvas.height
+                );
+                return {
+                    canvas,
+                    pageSegmentationMode: textBands > 1 ? tesseract.PSM.SPARSE_TEXT : tesseract.PSM.SINGLE_LINE
+                };
+            } finally {
+                bitmap.close();
+            }
+        }
+
+        sessionNotesImage.addEventListener('change', async () => {
+            const image = sessionNotesImage.files[0];
+            if (!image) return;
+            if (!image.type.startsWith('image/')) {
+                sessionNotesStatus.textContent = 'Selecciona un fichero de imagen.';
+                sessionNotesImage.value = '';
+                return;
+            }
+            if (image.size > 10 * 1024 * 1024) {
+                sessionNotesStatus.textContent = 'La imagen no puede superar los 10 MB.';
+                sessionNotesImage.value = '';
+                return;
+            }
+
+            sessionNotesOcrButton.disabled = true;
+            sessionNotesStatus.textContent = 'Preparando OCR en español...';
+            let worker;
+            try {
+                const tesseractModule = await import('https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.esm.min.js');
+                const tesseract = tesseractModule.default || tesseractModule;
+                if (typeof tesseract.createWorker !== 'function') {
+                    throw new Error('La librería OCR no expone createWorker.');
+                }
+                worker = await tesseract.createWorker('spa+eng', 1, {
+                    logger: progress => {
+                        if (progress.status === 'recognizing text') {
+                            sessionNotesStatus.textContent = `Leyendo imagen: ${Math.round((progress.progress || 0) * 100)}%`;
+                        }
+                    }
+                });
+                const preparedImage = await prepareSessionNotesImage(image, tesseract);
+                await worker.setParameters({ tessedit_pageseg_mode: preparedImage.pageSegmentationMode });
+                const result = await worker.recognize(preparedImage.canvas);
+                const recognizedText = result.data.text.trim();
+                if (!recognizedText) {
+                    sessionNotesStatus.textContent = 'No se detectó texto. Prueba con una imagen más nítida.';
+                    return;
+                }
+                const existingText = sessionNotesText.value.trim();
+                sessionNotesText.value = existingText ? `${existingText}\n\n${recognizedText}` : recognizedText;
+                const confidence = Math.round(result.data.confidence);
+                sessionNotesStatus.textContent = confidence < 75
+                    ? `OCR de baja confianza (${confidence}%). Revisa y corrige el texto antes de guardarlo.`
+                    : `Texto extraído (confianza ${confidence}%). Revísalo y pulsa Guardar para conservarlo.`;
+            } catch (error) {
+                console.error('Error realizando OCR de las notas de sesión:', error);
+                sessionNotesStatus.textContent = 'No se pudo leer la imagen. Comprueba la conexión e inténtalo de nuevo.';
+            } finally {
+                try {
+                    if (worker) await worker.terminate();
+                } catch (error) {
+                    console.error('Error cerrando el OCR de las notas de sesión:', error);
+                } finally {
+                    sessionNotesOcrButton.disabled = false;
+                    sessionNotesImage.value = '';
+                }
+            }
+        });
 
         function renderAnnualCalendar() {
             const container = document.getElementById('annual-calendar');
@@ -500,7 +757,12 @@
         window.onclick = function(event) {
             const modal = document.getElementById('modalNotas');
             if (event.target == modal) closeNotesModal();
+            if (event.target === sessionNotesModal) closeSessionNotesModal();
         }
+
+        document.addEventListener('keydown', event => {
+            if (event.key === 'Escape' && sessionNotesModal.style.display === 'flex') closeSessionNotesModal();
+        });
     </script>
 </body>
 </html>
