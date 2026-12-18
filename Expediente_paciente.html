@@ -157,22 +157,52 @@
                 </div>
                 <button type="button" class="close-modal" aria-label="Cerrar" onclick="closeSessionNotesModal()">&times;</button>
             </div>
-            <label for="notasSesionTexto">Texto de la sesión</label>
-            <textarea id="notasSesionTexto" rows="10" placeholder="Escribe las notas de la sesión..."></textarea>
-            <div class="session-notes-tools">
-                <button type="button" id="btn-ocr-notas" class="btn-turquesa" onclick="document.getElementById('imagenNotasSesion').click()">
-                    📷 Extraer texto de una imagen
-                </button>
-                <input id="imagenNotasSesion" type="file" accept="image/*" hidden>
-                <span>La imagen se procesa en este navegador; no se sube ni se guarda.</span>
+            <div class="session-notes-layout">
+                <div class="session-notes-editor">
+                    <label class="session-notes-label" for="notasSesionTexto">Texto de la sesión</label>
+                    <textarea id="notasSesionTexto" rows="8" placeholder="Escribe las notas de la sesión..."></textarea>
+                    <div class="session-notes-tools">
+                        <button type="button" id="btn-transcribir-notas" class="btn-turquesa" onclick="document.getElementById('imagenNotasSesion').click()">
+                            📷 Transcribir
+                        </button>
+                        <input id="imagenNotasSesion" type="file" accept="image/*" hidden>
+                        <span>Compara el OCR local con la IA. Te pediremos permiso antes de enviar la imagen a Groq.</span>
+                    </div>
+                    <p id="estadoNotasSesion" class="session-notes-status" role="status" aria-live="polite"></p>
+                </div>
+                <div class="transcription-results">
+                    <section class="transcription-result" aria-labelledby="ocrNotasTitulo">
+                        <h3 id="ocrNotasTitulo">1. Resultado con OCR</h3>
+                        <p id="estadoOcrNotas" class="session-notes-status" role="status" aria-live="polite">Selecciona una imagen para empezar.</p>
+                        <textarea id="resultadoOcrNotas" rows="8" readonly placeholder="Aquí aparecerá el texto reconocido por OCR." aria-label="Resultado de la transcripción OCR"></textarea>
+                        <button type="button" id="usarOcrNotas" class="btn-turquesa" disabled>Usar resultado OCR</button>
+                    </section>
+                    <section class="transcription-result" aria-labelledby="iaNotasTitulo">
+                        <h3 id="iaNotasTitulo">2. Resultado con IA</h3>
+                        <p id="estadoIaNotas" class="session-notes-status" role="status" aria-live="polite">La imagen no se enviará sin tu confirmación.</p>
+                        <textarea id="resultadoIaNotas" rows="8" readonly placeholder="Aquí aparecerá la transcripción con IA." aria-label="Resultado de la transcripción con IA"></textarea>
+                        <button type="button" id="usarIaNotas" class="btn-turquesa" disabled>Usar resultado IA</button>
+                    </section>
+                </div>
             </div>
-            <p id="estadoNotasSesion" class="session-notes-status" role="status" aria-live="polite"></p>
             <div class="form-actions full-width session-notes-actions">
                 <button type="button" class="back-link" onclick="closeSessionNotesModal()">Cancelar</button>
                 <button type="button" id="guardarNotasSesion" class="btn-turquesa">Guardar</button>
             </div>
         </div>
     </div>
+
+    <dialog id="dialogoNotasSesion" class="session-notes-dialog" aria-labelledby="dialogoNotasTitulo" aria-describedby="dialogoNotasDescripcion">
+        <form method="dialog">
+            <div class="session-dialog-icon" aria-hidden="true">✦</div>
+            <h2 id="dialogoNotasTitulo"></h2>
+            <p id="dialogoNotasDescripcion"></p>
+            <div class="session-dialog-actions">
+                <button type="submit" id="dialogoNotasCancelar" class="session-dialog-secondary" value="cancelar"></button>
+                <button type="submit" id="dialogoNotasAceptar" class="btn-turquesa" value="aceptar"></button>
+            </div>
+        </form>
+    </dialog>
 
     <footer>
         <p>&copy; 2026 PsicoFact - Gestión de Psicología</p>
@@ -460,7 +490,30 @@
         const sessionNotesStatus = document.getElementById('estadoNotasSesion');
         const sessionNotesImage = document.getElementById('imagenNotasSesion');
         const sessionNotesSaveButton = document.getElementById('guardarNotasSesion');
-        const sessionNotesOcrButton = document.getElementById('btn-ocr-notas');
+        const sessionNotesTranscribeButton = document.getElementById('btn-transcribir-notas');
+        const ocrNotesStatus = document.getElementById('estadoOcrNotas');
+        const ocrNotesResult = document.getElementById('resultadoOcrNotas');
+        const useOcrNotesButton = document.getElementById('usarOcrNotas');
+        const aiNotesStatus = document.getElementById('estadoIaNotas');
+        const aiNotesResult = document.getElementById('resultadoIaNotas');
+        const useAiNotesButton = document.getElementById('usarIaNotas');
+        const sessionNotesDialog = document.getElementById('dialogoNotasSesion');
+
+        function confirmSessionNotesAction({ title, description, cancelLabel, confirmLabel }) {
+            document.getElementById('dialogoNotasTitulo').textContent = title;
+            document.getElementById('dialogoNotasDescripcion').textContent = description;
+            const cancelButton = document.getElementById('dialogoNotasCancelar');
+            cancelButton.textContent = cancelLabel;
+            document.getElementById('dialogoNotasAceptar').textContent = confirmLabel;
+            sessionNotesDialog.returnValue = 'cancelar';
+            return new Promise(resolve => {
+                sessionNotesDialog.addEventListener('close', () => {
+                    resolve(sessionNotesDialog.returnValue === 'aceptar');
+                }, { once: true });
+                sessionNotesDialog.showModal();
+                cancelButton.focus();
+            });
+        }
 
         document.getElementById('historial-citas').addEventListener('click', event => {
             if (!(event.target instanceof Element)) return;
@@ -478,6 +531,13 @@
             sessionNotesText.value = appointment.notas_sesion || '';
             sessionNotesStatus.textContent = '';
             sessionNotesImage.value = '';
+            ocrNotesStatus.textContent = 'Selecciona una imagen para empezar.';
+            ocrNotesResult.value = '';
+            useOcrNotesButton.disabled = true;
+            aiNotesStatus.textContent = 'La imagen no se enviará sin tu confirmación.';
+            aiNotesResult.value = '';
+            useAiNotesButton.disabled = true;
+            sessionNotesTranscribeButton.disabled = false;
             document.getElementById('modalNotasSesionFecha').textContent =
                 `${formatDate(appointment.fecha)}${appointment.hora ? ` · ${appointment.hora}` : ''}`;
             sessionNotesModal.style.display = 'flex';
@@ -599,6 +659,103 @@
             }
         }
 
+        async function transcribeSessionNotesWithOcr(image) {
+            const tesseractModule = await import('https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.esm.min.js');
+            const tesseract = tesseractModule.default || tesseractModule;
+            if (typeof tesseract.createWorker !== 'function') {
+                throw new Error('La librería OCR no expone createWorker.');
+            }
+
+            let worker;
+            try {
+                worker = await tesseract.createWorker('spa+eng', 1, {
+                    logger: progress => {
+                        if (progress.status === 'recognizing text') {
+                            ocrNotesStatus.textContent = `Leyendo imagen: ${Math.round((progress.progress || 0) * 100)}%`;
+                        }
+                    }
+                });
+                const preparedImage = await prepareSessionNotesImage(image, tesseract);
+                await worker.setParameters({ tessedit_pageseg_mode: preparedImage.pageSegmentationMode });
+                const result = await worker.recognize(preparedImage.canvas);
+                const text = result.data.text.trim();
+                if (!text) throw new Error('No se detectó texto. Prueba con una imagen más nítida.');
+                return { text, confidence: Math.round(result.data.confidence) };
+            } finally {
+                if (worker) await worker.terminate();
+            }
+        }
+
+        async function createAiImageDataUrl(image) {
+            const bitmap = await createImageBitmap(image);
+            try {
+                const scale = Math.min(1, 2000 / Math.max(bitmap.width, bitmap.height));
+                const canvas = document.createElement('canvas');
+                canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+                canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+                const context = canvas.getContext('2d');
+                if (!context) throw new Error('No se pudo preparar la imagen para la IA.');
+                context.fillStyle = '#fff';
+                context.fillRect(0, 0, canvas.width, canvas.height);
+                context.imageSmoothingQuality = 'high';
+                context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+                const jpegBlob = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.88));
+                if (!jpegBlob) throw new Error('No se pudo comprimir la imagen.');
+                return await new Promise((resolve, reject) => {
+                    const reader = new FileReader();
+                    reader.onload = () => resolve(reader.result);
+                    reader.onerror = () => reject(new Error('No se pudo leer la imagen.'));
+                    reader.readAsDataURL(jpegBlob);
+                });
+            } finally {
+                bitmap.close();
+            }
+        }
+
+        async function transcribeSessionNotesWithAi(image) {
+            const user = auth.currentUser;
+            if (!user) throw new Error('Tu sesión ha caducado. Vuelve a iniciar sesión.');
+            const imageDataUrl = await createAiImageDataUrl(image);
+            const token = await user.getIdToken();
+            const endpoint = `https://europe-west1-${firebaseConfig.projectId}.cloudfunctions.net/transcribirImagen`;
+            const response = await fetch(endpoint, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Authorization': `Bearer ${token}`
+                },
+                body: JSON.stringify({ imageDataUrl })
+            });
+            const payload = await response.json().catch(() => null);
+            if (!response.ok) {
+                throw new Error(payload?.error || `Error HTTP ${response.status}`);
+            }
+            if (typeof payload?.text !== 'string' || !payload.text.trim()) {
+                throw new Error('La IA no devolvió una transcripción utilizable.');
+            }
+            return payload.text.trim();
+        }
+
+        async function useTranscriptionResult(resultElement, sourceName) {
+            const result = resultElement.value.trim();
+            if (!result) return;
+            if (sessionNotesText.value.trim()) {
+                const replaceNotes = await confirmSessionNotesAction({
+                    title: 'Reemplazar las notas actuales',
+                    description: `El texto actual se sustituirá por el resultado ${sourceName}. Podrás revisarlo y editarlo antes de guardar.`,
+                    cancelLabel: 'Conservar mis notas',
+                    confirmLabel: 'Reemplazar texto'
+                });
+                if (!replaceNotes) return;
+            }
+            sessionNotesText.value = result;
+            sessionNotesStatus.textContent = `Resultado ${sourceName} seleccionado. Pulsa Guardar para conservarlo.`;
+            sessionNotesText.focus();
+        }
+
+        useOcrNotesButton.addEventListener('click', () => useTranscriptionResult(ocrNotesResult, 'OCR'));
+        useAiNotesButton.addEventListener('click', () => useTranscriptionResult(aiNotesResult, 'de IA'));
+
         sessionNotesImage.addEventListener('change', async () => {
             const image = sessionNotesImage.files[0];
             if (!image) return;
@@ -613,48 +770,53 @@
                 return;
             }
 
-            sessionNotesOcrButton.disabled = true;
-            sessionNotesStatus.textContent = 'Preparando OCR en español...';
-            let worker;
-            try {
-                const tesseractModule = await import('https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.esm.min.js');
-                const tesseract = tesseractModule.default || tesseractModule;
-                if (typeof tesseract.createWorker !== 'function') {
-                    throw new Error('La librería OCR no expone createWorker.');
-                }
-                worker = await tesseract.createWorker('spa+eng', 1, {
-                    logger: progress => {
-                        if (progress.status === 'recognizing text') {
-                            sessionNotesStatus.textContent = `Leyendo imagen: ${Math.round((progress.progress || 0) * 100)}%`;
-                        }
-                    }
-                });
-                const preparedImage = await prepareSessionNotesImage(image, tesseract);
-                await worker.setParameters({ tessedit_pageseg_mode: preparedImage.pageSegmentationMode });
-                const result = await worker.recognize(preparedImage.canvas);
-                const recognizedText = result.data.text.trim();
-                if (!recognizedText) {
-                    sessionNotesStatus.textContent = 'No se detectó texto. Prueba con una imagen más nítida.';
-                    return;
-                }
-                const existingText = sessionNotesText.value.trim();
-                sessionNotesText.value = existingText ? `${existingText}\n\n${recognizedText}` : recognizedText;
-                const confidence = Math.round(result.data.confidence);
-                sessionNotesStatus.textContent = confidence < 75
-                    ? `OCR de baja confianza (${confidence}%). Revisa y corrige el texto antes de guardarlo.`
-                    : `Texto extraído (confianza ${confidence}%). Revísalo y pulsa Guardar para conservarlo.`;
-            } catch (error) {
+            sessionNotesTranscribeButton.disabled = true;
+            const sendImageToAi = await confirmSessionNotesAction({
+                title: 'Transcribir con inteligencia artificial',
+                description: 'El OCR se realiza en este navegador. Para comparar el resultado con IA, se enviará una copia de la imagen a Groq, un servicio externo. Si no autorizas el envío, solo se ejecutará el OCR local.',
+                cancelLabel: 'Solo OCR local',
+                confirmLabel: 'Autorizar envío a Groq'
+            });
+            sessionNotesStatus.textContent = sendImageToAi
+                ? 'Transcribiendo con OCR e IA...'
+                : 'Transcribiendo con OCR local...';
+            ocrNotesStatus.textContent = 'Iniciando OCR local...';
+            ocrNotesResult.value = '';
+            useOcrNotesButton.disabled = true;
+            aiNotesResult.value = '';
+            useAiNotesButton.disabled = true;
+            aiNotesStatus.textContent = sendImageToAi
+                ? 'Enviando la imagen a Groq para transcribir...'
+                : 'No se envió la imagen a Groq; se omitió la transcripción con IA.';
+
+            const ocrTask = transcribeSessionNotesWithOcr(image).then(result => {
+                ocrNotesResult.value = result.text;
+                useOcrNotesButton.disabled = false;
+                ocrNotesStatus.textContent = result.confidence < 75
+                    ? `OCR de baja confianza (${result.confidence}%). Revisa el texto.`
+                    : `Transcripción lista (confianza ${result.confidence}%).`;
+            }).catch(error => {
                 console.error('Error realizando OCR de las notas de sesión:', error);
-                sessionNotesStatus.textContent = 'No se pudo leer la imagen. Comprueba la conexión e inténtalo de nuevo.';
+                ocrNotesStatus.textContent = error.message || 'No se pudo leer la imagen con OCR.';
+            });
+
+            const aiTask = sendImageToAi
+                ? transcribeSessionNotesWithAi(image).then(text => {
+                    aiNotesResult.value = text;
+                    useAiNotesButton.disabled = false;
+                    aiNotesStatus.textContent = 'Transcripción IA lista. Revísala antes de usarla.';
+                }).catch(error => {
+                    console.error('Error transcribiendo imagen con IA:', error);
+                    aiNotesStatus.textContent = error.message || 'No se pudo obtener la transcripción con IA.';
+                })
+                : Promise.resolve();
+
+            try {
+                await Promise.all([ocrTask, aiTask]);
+                sessionNotesStatus.textContent = 'Revisa los resultados y elige cuál quieres usar.';
             } finally {
-                try {
-                    if (worker) await worker.terminate();
-                } catch (error) {
-                    console.error('Error cerrando el OCR de las notas de sesión:', error);
-                } finally {
-                    sessionNotesOcrButton.disabled = false;
-                    sessionNotesImage.value = '';
-                }
+                sessionNotesTranscribeButton.disabled = false;
+                sessionNotesImage.value = '';
             }
         });
 
@@ -761,7 +923,7 @@
         }
 
         document.addEventListener('keydown', event => {
-            if (event.key === 'Escape' && sessionNotesModal.style.display === 'flex') closeSessionNotesModal();
+            if (event.key === 'Escape' && !sessionNotesDialog.open && sessionNotesModal.style.display === 'flex') closeSessionNotesModal();
         });
     </script>
 </body>

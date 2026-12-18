@@ -555,9 +555,26 @@ footer {
 }
 
 .modal-notas-sesion-content {
-    max-width: 700px;
+    max-width: 1180px;
     max-height: 90vh;
     overflow-y: auto;
+    padding: 20px;
+}
+
+.modal-notas-sesion-content .agenda-header {
+    margin-bottom: 14px;
+    padding-bottom: 10px;
+}
+
+.session-notes-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+    gap: 16px;
+    align-items: start;
+}
+
+.session-notes-editor {
+    min-width: 0;
 }
 
 .session-notes-date {
@@ -565,31 +582,109 @@ footer {
     color: #64748b;
 }
 
+.session-notes-label {
+    display: block;
+    color: var(--azul-oscuro);
+    font-weight: 700;
+}
+
 #notasSesionTexto {
     display: block;
     width: 100%;
-    min-height: 220px;
+    min-height: 190px;
+    height: 190px;
     margin-top: 8px;
-    padding: 10px;
+    padding: 14px 16px;
     box-sizing: border-box;
-    border: 1px solid #bdc9d3;
-    border-radius: 6px;
+    border: 1px solid #cbdce2;
+    border-radius: 12px;
+    background: #fbfdfd;
+    color: #263f50;
     font: inherit;
+    line-height: 1.6;
     resize: vertical;
+}
+
+#notasSesionTexto:focus,
+.transcription-result textarea:focus {
+    outline: none;
+    border-color: #1abc9c;
+    box-shadow: 0 0 0 3px rgba(26, 188, 156, 0.18);
+}
+
+#notasSesionTexto::placeholder,
+.transcription-result textarea::placeholder {
+    color: #899da7;
 }
 
 .session-notes-tools {
     display: flex;
     align-items: center;
     flex-wrap: wrap;
-    gap: 10px;
-    margin-top: 12px;
+    gap: 8px;
+    margin-top: 10px;
+    padding: 10px;
+    border: 1px solid #c9ebe3;
+    border-radius: 12px;
+    background: #f0faf7;
+}
+
+.session-notes-tools span {
+    flex: 1 1 260px;
+    line-height: 1.45;
 }
 
 .session-notes-tools span,
 .session-notes-status {
     color: #52616b;
     font-size: 0.9rem;
+}
+
+.transcription-results {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+    margin-top: 0;
+}
+
+.transcription-result {
+    min-width: 0;
+    padding: 12px;
+    border: 1px solid #dce9ec;
+    border-radius: 14px;
+    background: #f8fbfc;
+}
+
+.transcription-result h3 {
+    margin: 0;
+    color: var(--azul-oscuro);
+    font-size: 1rem;
+}
+
+.transcription-result textarea {
+    display: block;
+    width: 100%;
+    min-height: 190px;
+    height: 190px;
+    margin: 10px 0;
+    padding: 12px;
+    box-sizing: border-box;
+    border: 1px solid #d2e0e5;
+    border-radius: 10px;
+    background: #fff;
+    color: #344c59;
+    font: inherit;
+    line-height: 1.5;
+    resize: vertical;
+}
+
+.transcription-result .session-notes-status {
+    min-height: 2.6em;
+}
+
+.transcription-result button:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
 }
 
 .session-notes-status {
@@ -602,6 +697,90 @@ footer {
     justify-content: flex-end;
     gap: 12px;
     margin-top: 12px;
+}
+
+@media (max-width: 900px) {
+    .session-notes-layout {
+        grid-template-columns: 1fr;
+        gap: 12px;
+    }
+
+    #notasSesionTexto {
+        min-height: 120px;
+        height: 120px;
+    }
+
+    .transcription-result textarea {
+        min-height: 120px;
+        height: 120px;
+    }
+}
+
+.session-notes-dialog {
+    width: min(460px, calc(100% - 32px));
+    max-height: calc(100% - 32px);
+    margin: auto;
+    padding: 28px;
+    border: 0;
+    border-radius: 18px;
+    background: #fff;
+    box-shadow: 0 20px 60px rgba(24, 49, 63, 0.3);
+    color: var(--azul-oscuro);
+}
+
+.session-notes-dialog::backdrop {
+    background: rgba(28, 47, 60, 0.55);
+}
+
+.session-dialog-icon {
+    display: grid;
+    place-items: center;
+    width: 48px;
+    height: 48px;
+    margin-bottom: 16px;
+    border-radius: 15px;
+    background: #e4f8f2;
+    color: #138b76;
+    font-size: 1.5rem;
+}
+
+.session-notes-dialog h2 {
+    font-size: 1.3rem;
+    line-height: 1.3;
+}
+
+.session-notes-dialog p {
+    margin-top: 10px;
+    color: #526974;
+    font-size: 0.95rem;
+    line-height: 1.6;
+}
+
+.session-dialog-actions {
+    display: flex;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-top: 24px;
+}
+
+.session-dialog-secondary {
+    padding: 8px 16px;
+    border: 1px solid #c5d8dc;
+    border-radius: 8px;
+    background: #fff;
+    color: #36545f;
+    font: inherit;
+    cursor: pointer;
+}
+
+.session-dialog-secondary:hover {
+    background: #f0f7f6;
+}
+
+.session-dialog-actions button:focus-visible {
+    outline: 3px solid rgba(26, 188, 156, 0.45);
+    outline-offset: 3px;
 }
 
 .close-modal {
@@ -1124,6 +1303,9 @@ footer {
 
     .form-grid {
         grid-template-columns: 1fr; /* Una sola columna en formularios móviles */
+    }
+    .transcription-results {
+        grid-template-columns: 1fr;
     }
     .full-width {
         grid-column: span 1;
