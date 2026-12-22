@@ -7,6 +7,7 @@ const source = await readFile(new URL('../js/estadisticas-calculos.js', import.m
 const calculations = await import(`data:text/javascript;base64,${Buffer.from(source).toString('base64')}`);
 const {
     appointmentCategory,
+    buildAgendaForecast,
     buildPatientRetention,
     buildPeriodSummary,
     createPatientReferenceIndex,
@@ -15,6 +16,93 @@ const {
 } = calculations;
 
 const range = { start: '2026-01-01', end: '2026-01-31' };
+
+test('previsión del mes completo mantiene cifras reales, pendientes y cancelaciones diferenciadas', async () => {
+    const html = await readFile(new URL('../estadisticas.html', import.meta.url), 'utf8');
+    const section = (start, end) => html.slice(html.indexOf(start), html.indexOf(end));
+    const elements = new Map();
+    const charts = new Map();
+    const byId = id => {
+        if (!elements.has(id)) elements.set(id, {
+            value: '', checked: false, textContent: '', hidden: false,
+            classList: { add() {}, remove() {}, toggle() {} },
+            append(node) { this.textContent += node.textContent; }
+        });
+        return elements.get(id);
+    };
+    const context = {
+        byId, validDateRange, sameDatesPreviousYear, buildPeriodSummary, buildAgendaForecast,
+        buildPatientRetention: () => ({}), renderPatientRetention() {},
+        drawChart: (id, config, hasData) => charts.set(id, { config, hasData }),
+        currency: new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR' }),
+        integer: new Intl.NumberFormat('es-ES', { maximumFractionDigits: 0 }),
+        percent: new Intl.NumberFormat('es-ES', { style: 'percent', maximumFractionDigits: 1 }),
+        palette: Array(8).fill('#000'),
+        document: {
+            createTextNode: text => ({ textContent: text }),
+            createElement: () => ({ textContent: '', className: '' })
+        },
+        patientReferenceIndex: new Map(), statusNames: new Map(),
+        appointments: [
+            { fecha: '2024-02-02', hora: '09:00', estado: 'completed', clinica: 'A', sociedad: 'S', referenciaPaciente: 'P1', importe: 100, importe_facultativo: 60 },
+            { fecha: '2024-02-04', hora: '09:00', estado: 'pending', clinica: 'A', sociedad: 'S', referenciaPaciente: 'P1', importe: 80, importe_facultativo: 40 },
+            { fecha: '2024-02-29', hora: '10:00', estado: 'pending', clinica: 'A', sociedad: 'S', referenciaPaciente: 'P2', importe: 120, importe_facultativo: 70 },
+            { fecha: '2024-02-27', estado: 'no_show', clinica: 'A', sociedad: 'S', importe: 50, importe_facultativo: 20 },
+            { fecha: '2024-02-28', estado: 'cancelled', clinica: 'A', importe: 500, importe_facultativo: 500 },
+            { fecha: '2024-02-25', estado: 'pending', clinica: 'A', importe: '', importe_facultativo: 0 },
+            { fecha: '2024-02-26', estado: 'custom', clinica: 'A', importe: 999, importe_facultativo: 999 },
+            { fecha: '2024-02-29', estado: 'pending', clinica: 'B', importe: 999, importe_facultativo: 999 },
+            { fecha: '2024-03-01', estado: 'pending', clinica: 'A', importe: 999, importe_facultativo: 999 }
+        ]
+    };
+    runInNewContext([
+        section('function localDateString(', 'function renderPatientRetention('),
+        section('function moneyMapToSortedArrays(', 'function drawChart('),
+        section('function renderCharts(', 'function addFilterOptions(')
+    ].join('\n'), context);
+    context.localDateString = () => '2024-02-15';
+    byId('period-filter').value = 'current-month';
+    byId('comparison-period').value = 'previous-year';
+    byId('compare-filter').checked = true;
+    byId('clinic-filter').value = 'A';
+    context.renderDashboard();
+
+    assert.equal(byId('agenda-forecast').hidden, false);
+    assert.match(byId('agenda-forecast-period').textContent, /01\/02\/2024 – 29\/02\/2024/);
+    assert.match(byId('period-summary').textContent, /01\/02\/2024 – 15\/02\/2024.*01\/02\/2023 – 15\/02\/2023/);
+    assert.equal(byId('kpi-revenue').textContent, context.currency.format(100));
+    assert.equal(byId('kpi-sessions').textContent, '1');
+    assert.equal(byId('forecast-pending').textContent, '3');
+    assert.equal(byId('forecast-sessions').textContent, '4');
+    assert.equal(byId('forecast-patients').textContent, '2');
+    assert.equal(byId('forecast-revenue').textContent, context.currency.format(350));
+    assert.equal(byId('forecast-fees').textContent, context.currency.format(190));
+    assert.equal(byId('forecast-average').textContent, context.currency.format(100));
+    assert.match(byId('forecast-warning').textContent, /importes válidos/);
+    assert.match(byId('forecast-warning').textContent, /identidad suficiente/);
+    assert.match(byId('forecast-warning').textContent, /estados no reconocidos/);
+    assert.equal(byId('cancel-count').textContent, '1');
+    assert.equal(byId('cancel-rate').textContent, context.percent.format(1 / 7));
+    assert.equal(charts.get('chart-cancellations').config.data.datasets[0].data[0], 1);
+    assert.ok(Math.abs(charts.get('chart-cancellations').config.data.datasets[1].data[0] - 100 / 7) < 1e-10);
+    assert.equal(charts.get('forecast-society').config.data.datasets[0].data[0], 350);
+    const hourly = charts.get('forecast-hour').config.data.datasets;
+    assert.equal(hourly[0].data[9], 1);
+    assert.equal(hourly[1].data[9], 1);
+    assert.equal(hourly[1].data[10], 1);
+    assert.equal(charts.get('forecast-patients-society').config.data.datasets[0].data[0], 2);
+
+    context.appointments = [{ fecha: '2024-02-29', estado: 'pending', clinica: 'A', referenciaPaciente: 'P1' }];
+    context.renderDashboard();
+    assert.equal(byId('forecast-revenue').textContent, '—');
+    assert.equal(byId('forecast-fees').textContent, '—');
+    assert.equal(byId('forecast-average').textContent, '—');
+    assert.equal(charts.get('forecast-society').hasData, false);
+
+    byId('period-filter').value = 'previous-month';
+    context.renderDashboard();
+    assert.equal(byId('agenda-forecast').hidden, true);
+});
 
 test('compara las mismas fechas del año anterior y ajusta el 29 de febrero', () => {
     assert.deepEqual(sameDatesPreviousYear({ start: '2026-01-01', end: '2026-11-30' }), {

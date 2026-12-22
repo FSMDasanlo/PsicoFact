@@ -185,6 +185,53 @@
             </article>
         </section>
 
+        <section class="stats-section" id="agenda-forecast" aria-labelledby="agenda-forecast-title" hidden>
+            <h3 id="agenda-forecast-title">Previsión de agenda del mes completo</h3>
+            <p class="stats-section-description" id="agenda-forecast-period"></p>
+            <p class="stats-section-description">Incluye las citas realizadas y las pendientes de todo el mes, incluso pendientes de fechas pasadas. Los importes también incluyen las no presentadas cobrables; no incluyen cancelaciones. Las pendientes son una previsión, no sesiones realizadas ni ingresos garantizados.</p>
+            <div class="stats-mini-grid">
+                <div class="stats-mini"><strong id="forecast-pending">—</strong><span>Citas pendientes</span></div>
+                <div class="stats-mini"><strong id="forecast-sessions">—</strong><span>Sesiones realizadas + pendientes</span></div>
+                <div class="stats-mini"><strong id="forecast-patients">—</strong><span>Pacientes distintos realizados o pendientes</span></div>
+                <div class="stats-mini"><strong id="forecast-revenue">—</strong><span>Facturación total prevista</span></div>
+                <div class="stats-mini"><strong id="forecast-fees">—</strong><span>Honorarios previstos</span></div>
+                <div class="stats-mini"><strong id="forecast-average">—</strong><span>Importe medio por sesión realizada o pendiente</span></div>
+            </div>
+            <p class="stats-footnote" id="forecast-warning" role="status" hidden></p>
+            <div class="stats-grid">
+                <article class="stats-chart-card">
+                    <h4>Facturación y honorarios por sociedad</h4>
+                    <p>Totales previstos: importes cobrables registrados y pendientes.</p>
+                    <div class="stats-chart-wrap"><canvas id="forecast-society" aria-label="Facturación y honorarios previstos por sociedad"></canvas></div>
+                </article>
+                <article class="stats-chart-card">
+                    <h4>Facturación y honorarios por clínica</h4>
+                    <p>Totales previstos: importes cobrables registrados y pendientes.</p>
+                    <div class="stats-chart-wrap"><canvas id="forecast-clinic" aria-label="Facturación y honorarios previstos por clínica"></canvas></div>
+                </article>
+                <article class="stats-chart-card">
+                    <h4>Facturación y honorarios por centro</h4>
+                    <p>Totales previstos: importes cobrables registrados y pendientes.</p>
+                    <div class="stats-chart-wrap"><canvas id="forecast-center" aria-label="Facturación y honorarios previstos por centro"></canvas></div>
+                </article>
+                <article class="stats-chart-card">
+                    <h4>Sesiones por día de la semana</h4>
+                    <p>Sesiones realizadas y pendientes, sin incluir cancelaciones ni no presentadas.</p>
+                    <div class="stats-chart-wrap"><canvas id="forecast-weekday" aria-label="Sesiones realizadas y pendientes por día de la semana"></canvas></div>
+                </article>
+                <article class="stats-chart-card">
+                    <h4>Sesiones por hora de inicio</h4>
+                    <p>Solo citas con hora de inicio válida; no representa ocupación.</p>
+                    <div class="stats-chart-wrap"><canvas id="forecast-hour" aria-label="Sesiones realizadas y pendientes por hora de inicio"></canvas></div>
+                </article>
+                <article class="stats-chart-card">
+                    <h4>Pacientes por sociedad</h4>
+                    <p>Personas distintas con sesiones realizadas o pendientes.</p>
+                    <div class="stats-chart-wrap"><canvas id="forecast-patients-society" aria-label="Pacientes con sesiones realizadas o pendientes por sociedad"></canvas></div>
+                </article>
+            </div>
+        </section>
+
         <section class="stats-section" aria-labelledby="economy-title">
             <h3 id="economy-title">A. Evolución económica</h3>
             <p class="stats-section-description">La facturación total es el importe cobrable de las citas; los honorarios son la parte que corresponde al facultativo. El porcentaje de honorarios indica qué parte de la facturación le corresponde, no el beneficio neto tras gastos e impuestos.</p>
@@ -301,7 +348,7 @@
 
         <section class="stats-section" aria-labelledby="cancellations-title">
             <h3 id="cancellations-title">E. Cancelaciones</h3>
-            <p class="stats-section-description">El porcentaje se calcula sobre todas las citas guardadas para el periodo y filtros seleccionados.</p>
+            <p class="stats-section-description">El porcentaje se calcula sobre todas las citas guardadas para el periodo y filtros seleccionados. En «Mes actual» se utiliza el mes completo, incluidas las citas futuras.</p>
             <div class="stats-mini-grid">
                 <div class="stats-mini"><strong id="cancel-count">—</strong><span>Citas canceladas</span></div>
                 <div class="stats-mini"><strong id="cancel-rate">—</strong><span>Cancelaciones sobre citas previstas</span></div>
@@ -315,7 +362,7 @@
             </div>
         </section>
 
-        <p class="stats-footnote">La facturación y los honorarios siguen el criterio de PsicoFact: se consideran cobrables las sesiones realizadas y las no presentadas; las canceladas no se incluyen en importes ni sesiones realizadas. El porcentaje de honorarios no se calcula si faltan importes o la facturación no es positiva. La comparación afecta a los indicadores principales; las gráficas muestran el periodo consultado. El mes anterior es el mes natural completo anterior al inicio del periodo consultado.</p>
+        <p class="stats-footnote">Fuera de la previsión de agenda, la facturación y los honorarios siguen el criterio de PsicoFact: se consideran cobrables las sesiones realizadas y las no presentadas; las canceladas no se incluyen en importes ni sesiones realizadas. El porcentaje de honorarios no se calcula si faltan importes o la facturación no es positiva. La comparación afecta a los indicadores principales; las gráficas muestran el periodo consultado. El mes anterior es el mes natural completo anterior al inicio del periodo consultado.</p>
     </main>
 
     <footer><p>&copy; 2026 PsicoFact - Gestión de Psicología</p></footer>
@@ -327,6 +374,7 @@
         import { getFirestore, collection, doc, getDoc, getDocs } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
         import { getAuth, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
         import {
+            buildAgendaForecast,
             buildPatientRetention,
             buildPeriodSummary,
             createPatientReferenceIndex,
@@ -447,7 +495,7 @@
             };
         }
 
-        function makeMonthlyData(model, range) {
+        function makeMonthlyData(model, range, includePending = false) {
             const months = monthKeysBetween(range.start, range.end).map(key => ({
                 key,
                 label: formatMonth(key),
@@ -489,7 +537,7 @@
                 month.appointmentCount++;
                 if (entry.category === 'cancelled') month.cancelled++;
 
-                if (entry.category === 'completed') {
+                if (entry.category === 'completed' || (includePending && entry.category === 'pending')) {
                     month.sessions++;
                     if (entry.patientKey) {
                         month.patients.add(entry.patientKey);
@@ -519,7 +567,7 @@
                     }
                 }
 
-                if (entry.category === 'completed' || entry.category === 'no-show') {
+                if (entry.category === 'completed' || entry.category === 'no-show' || (includePending && entry.category === 'pending')) {
                     const gross = entry.money.importe;
                     const fee = entry.money.importe_facultativo;
                     const society = record.sociedad || 'Sin sociedad';
@@ -748,7 +796,7 @@
             charts.set(id, new window.Chart(canvas, config));
         }
 
-        function renderCharts(model, range) {
+        function renderCharts(model, range, cancellationModel = model, cancellationRange = range) {
             const aggregate = makeMonthlyData(model, range);
             const months = aggregate.months;
             const hasCompleted = model.completedCount > 0;
@@ -859,8 +907,9 @@
             const topThreeRevenue = [...aggregate.societyRevenue.values()].sort((a, b) => b - a).slice(0, 3).reduce((sum, value) => sum + value, 0);
             byId('top-society-share').textContent = revenueTotal > 0 ? percent.format(topThreeRevenue / revenueTotal) : '—';
 
-            const cancelLabels = months.map(m => m.label);
-            const monthlyCancelRates = months.map(m => m.appointmentCount ? (m.cancelled / m.appointmentCount) * 100 : 0);
+            const cancellationMonths = makeMonthlyData(cancellationModel, cancellationRange).months;
+            const cancelLabels = cancellationMonths.map(m => m.label);
+            const monthlyCancelRates = cancellationMonths.map(m => m.appointmentCount ? (m.cancelled / m.appointmentCount) * 100 : 0);
             const cancellationOptions = chartOptions({ rightPercentAxis: true });
             cancellationOptions.scales.y.ticks.callback = value => integer.format(value);
             cancellationOptions.scales.y1 = cancellationOptions.scales.percentage;
@@ -868,11 +917,74 @@
             drawChart('chart-cancellations', {
                 type: 'bar',
                 data: { labels: cancelLabels, datasets: [
-                    { label: 'Citas canceladas', data: months.map(m => m.cancelled), backgroundColor: palette[4], yAxisID: 'y' },
+                    { label: 'Citas canceladas', data: cancellationMonths.map(m => m.cancelled), backgroundColor: palette[4], yAxisID: 'y' },
                     { label: 'Porcentaje cancelado', data: monthlyCancelRates, type: 'line', borderColor: palette[2], backgroundColor: palette[2], yAxisID: 'y1', tension: .2 }
                 ] },
                 options: cancellationOptions
-            }, model.entries.length > 0);
+            }, cancellationModel.entries.length > 0);
+        }
+
+        function renderAgendaForecast(model, range) {
+            const forecast = buildAgendaForecast(model);
+            const actual = makeMonthlyData(model, range);
+            const projected = makeMonthlyData(model, range, true);
+            byId('agenda-forecast-period').textContent = `Agenda: ${dateLabel(range.start)} – ${dateLabel(range.end)}. Se aplican los filtros seleccionados.`;
+            byId('forecast-pending').textContent = integer.format(forecast.pendingCount);
+            byId('forecast-sessions').textContent = integer.format(forecast.sessionCount);
+            byId('forecast-patients').textContent = integer.format(forecast.patientCount);
+            byId('forecast-revenue').textContent = forecast.revenueAvailable ? currency.format(forecast.revenue) : '—';
+            byId('forecast-fees').textContent = forecast.feesAvailable ? currency.format(forecast.fees) : '—';
+            byId('forecast-average').textContent = forecast.averageIncome === null ? '—' : currency.format(forecast.averageIncome);
+
+            const warnings = [];
+            if (forecast.missingAmountCount) warnings.push(`${forecast.missingAmountCount} cita(s) no tienen ambos importes válidos; los totales y medias pueden estar incompletos.`);
+            if (forecast.missingIdentityCount) warnings.push(`${forecast.missingIdentityCount} sesión(es) no tienen identidad suficiente para contar al paciente.`);
+            const missingReferences = model.entries.filter(entry => (entry.category === 'completed' || entry.category === 'pending') && entry.missingReference).length;
+            if (missingReferences) warnings.push(`${missingReferences} sesión(es) no guardan referencia del paciente; se usa la referencia de la ficha si coincide de forma única o, en su defecto, el nombre normalizado.`);
+            if (model.unknownStatusCount) warnings.push(`${model.unknownStatusCount} cita(s) tienen estados no reconocidos y no se incluyen en la previsión económica ni de sesiones.`);
+            byId('forecast-warning').textContent = warnings.join(' ');
+            byId('forecast-warning').hidden = !warnings.length;
+
+            for (const [id, revenue, fees] of [
+                ['forecast-society', projected.societyRevenue, projected.societyFees],
+                ['forecast-clinic', projected.clinicRevenue, projected.clinicFees],
+                ['forecast-center', projected.centerRevenue, projected.centerFees]
+            ]) {
+                const data = moneyMapToSortedArrays(revenue, fees);
+                drawChart(id, {
+                    type: 'bar',
+                    data: { labels: data.labels, datasets: [
+                        { label: 'Facturación prevista', data: data.revenue, backgroundColor: palette[0] },
+                        { label: 'Honorarios previstos', data: data.fees, backgroundColor: palette[1] }
+                    ] },
+                    options: chartOptions({ currencyAxis: true, horizontal: true })
+                }, data.labels.length > 0);
+            }
+
+            for (const [id, labels, completed, total] of [
+                ['forecast-weekday', ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'], actual.weekdayCounts, projected.weekdayCounts],
+                ['forecast-hour', projected.hourCounts.map((_, hour) => `${String(hour).padStart(2, '0')}:00`), actual.hourCounts, projected.hourCounts]
+            ]) {
+                drawChart(id, {
+                    type: 'bar',
+                    data: { labels, datasets: [
+                        { label: 'Realizadas', data: completed, backgroundColor: palette[0] },
+                        { label: 'Pendientes', data: total.map((value, index) => value - completed[index]), backgroundColor: palette[2] }
+                    ] },
+                    options: chartOptions({ stacked: true })
+                }, total.some(value => value > 0));
+            }
+
+            const patients = [...projected.societyPatients.entries()]
+                .map(([name, identities]) => [name, identities.size])
+                .sort((a, b) => b[1] - a[1]);
+            drawChart('forecast-patients-society', {
+                type: 'bar',
+                data: { labels: patients.map(row => row[0]), datasets: [
+                    { label: 'Pacientes realizados o pendientes', data: patients.map(row => row[1]), backgroundColor: palette[4] }
+                ] },
+                options: chartOptions({ horizontal: true, legend: false })
+            }, patients.length > 0);
         }
 
         function renderMessages(current, range, previous, compare) {
@@ -905,6 +1017,8 @@
             const range = getSelectedRange();
             const filters = selectedFilters();
             const compare = byId('compare-filter').checked;
+            const showForecast = byId('period-filter').value === 'current-month';
+            byId('agenda-forecast').hidden = !showForecast || !range.valid;
             byId('data-error').hidden = true;
             if (!range.valid) {
                 const zero = buildPeriodSummary([], { start: '', end: '' }, filters, patientReferenceIndex);
@@ -929,7 +1043,14 @@
             const previous = compare && range.comparisonValid
                 ? buildPeriodSummary(appointments, { start: range.previousStart, end: range.previousEnd }, filters, patientReferenceIndex)
                 : current;
+            const agendaRange = showForecast ? { start: range.start, end: monthEnd(range.start) } : range;
+            const agenda = showForecast ? buildPeriodSummary(appointments, agendaRange, filters, patientReferenceIndex) : current;
             renderKpis(current, previous, compare && range.comparisonValid, compare && !range.comparisonValid);
+            if (showForecast) {
+                renderAgendaForecast(agenda, agendaRange);
+                byId('cancel-count').textContent = integer.format(agenda.cancelledCount);
+                byId('cancel-rate').textContent = percent.format(agenda.cancellationRate);
+            }
             renderPatientRetention(buildPatientRetention(
                 appointments,
                 { start: range.start, end: range.end },
@@ -938,7 +1059,7 @@
                 localDateString()
             ));
             renderMessages(current, range, previous, compare);
-            renderCharts(current, range);
+            renderCharts(current, range, agenda, agendaRange);
         }
 
         function addFilterOptions(id, firstLabel, values) {

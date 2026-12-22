@@ -268,3 +268,21 @@ export function buildPeriodSummary(appointments, range, filters = {}, referenceI
         unknownStatusCount: [...unknownStatuses.values()].reduce((total, count) => total + count, 0)
     };
 }
+
+export function buildAgendaForecast(summary) {
+    const sessions = summary.entries.filter(entry => entry.category === 'completed' || entry.category === 'pending');
+    const billable = summary.entries.filter(entry => entry.category === 'completed' || entry.category === 'no-show' || entry.category === 'pending');
+    const withAmount = sessions.filter(entry => entry.money.importe !== null);
+    return {
+        pendingCount: sessions.filter(entry => entry.category === 'pending').length,
+        sessionCount: sessions.length,
+        patientCount: new Set(sessions.map(entry => entry.patientKey).filter(Boolean)).size,
+        missingIdentityCount: sessions.filter(entry => !entry.patientKey).length,
+        revenue: billable.reduce((total, entry) => total + (entry.money.importe ?? 0), 0),
+        fees: billable.reduce((total, entry) => total + (entry.money.importe_facultativo ?? 0), 0),
+        revenueAvailable: !billable.length || billable.some(entry => entry.money.importe !== null),
+        feesAvailable: !billable.length || billable.some(entry => entry.money.importe_facultativo !== null),
+        missingAmountCount: billable.filter(entry => entry.money.importe === null || entry.money.importe_facultativo === null).length,
+        averageIncome: withAmount.length ? withAmount.reduce((total, entry) => total + entry.money.importe, 0) / withAmount.length : null
+    };
+}
